@@ -1,0 +1,89 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(GymTrack
+    VERSION 0.1.0
+    DESCRIPTION "GymTrack - PowerPulse Dashboard (interfaz inicial)"
+    LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC OFF)
+
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg SvgWidgets)
+
+qt_standard_project_setup()
+
+set(GYMTRACK_SOURCES
+    src/main.cpp
+    src/MainWindow.h
+    src/MainWindow.cpp
+
+    src/components/Theme.h
+    src/components/Theme.cpp
+    src/components/StyledButton.h
+    src/components/StyledButton.cpp
+    src/components/SidebarWidget.h
+    src/components/SidebarWidget.cpp
+    src/components/StatCard.h
+    src/components/StatCard.cpp
+    src/components/SectionHeader.h
+    src/components/SectionHeader.cpp
+    src/components/RoutineCard.h
+    src/components/RoutineCard.cpp
+    src/components/LineChartWidget.h
+    src/components/LineChartWidget.cpp
+
+    src/dashboard/DashboardWidget.h
+    src/dashboard/DashboardWidget.cpp
+    src/dashboard/DashboardBanner.h
+    src/dashboard/DashboardBanner.cpp
+
+    src/ejercicios/EjerciciosWidget.h
+    src/ejercicios/EjerciciosWidget.cpp
+    src/ejercicios/ExerciseDialog.h
+    src/ejercicios/ExerciseDialog.cpp
+
+    src/rutinas/RutinasWidget.h
+    src/rutinas/RutinasWidget.cpp
+    src/rutinas/RoutineDialogs.h
+    src/rutinas/RoutineDialogs.cpp
+
+    src/progreso/ProgresoWidget.h
+    src/progreso/ProgresoWidget.cpp
+    src/progreso/WorkoutDialog.h
+    src/progreso/WorkoutDialog.cpp
+)
+
+qt_add_executable(GymTrack WIN32
+    ${GYMTRACK_SOURCES}
+    assets/resources.qrc
+)
+
+target_include_directories(GymTrack PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/components
+)
+
+target_link_libraries(GymTrack PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::Svg
+    Qt6::SvgWidgets
+)
+
+set_target_properties(GymTrack PROPERTIES
+    WIN32_EXECUTABLE TRUE
+    OUTPUT_NAME "GymTrack"
+)
+
+if(MSVC)
+    target_compile_options(GymTrack PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(GymTrack PRIVATE -Wall -Wextra)
+endif()

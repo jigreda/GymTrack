@@ -1,0 +1,157 @@
+#include "MainWindow.h"
+
+#include "Theme.h"
+#include "components/SidebarWidget.h"
+#include "dashboard/DashboardWidget.h"
+#include "ejercicios/EjerciciosWidget.h"
+#include "progreso/ProgresoWidget.h"
+#include "rutinas/RutinasWidget.h"
+
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSize>
+#include <QVBoxLayout>
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+{
+    setWindowTitle(QStringLiteral("GymTrack · PowerPulse Dashboard"));
+    setWindowIcon(gymtrack::theme::icon(QStringLiteral("dumbbell"),
+                                        gymtrack::theme::color::red(), 48));
+    setMinimumSize(QSize(1100, 700));
+    resize(QSize(1440, 900));
+    buildUi();
+    m_stack->setCurrentIndex(0);
+    updateTopBar(0);
+}
+
+void MainWindow::buildUi()
+{
+    auto *central = new QWidget(this);
+    central->setObjectName(QStringLiteral("mainBackground"));
+    setCentralWidget(central);
+
+    auto *root = new QHBoxLayout(central);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+
+    m_sidebar = new gymtrack::SidebarWidget(central);
+    root->addWidget(m_sidebar);
+
+    auto *rightColumn = new QVBoxLayout();
+    rightColumn->setContentsMargins(0, 0, 0, 0);
+    rightColumn->setSpacing(0);
+
+    // --- Barra superior ---
+    auto *topBar = new QFrame(central);
+    topBar->setObjectName(QStringLiteral("topBar"));
+    topBar->setFixedHeight(84);
+
+    auto *topLayout = new QHBoxLayout(topBar);
+    topLayout->setContentsMargins(28, 0, 28, 0);
+    topLayout->setSpacing(18);
+
+    auto *titleColumn = new QVBoxLayout();
+    titleColumn->setSpacing(2);
+    m_screenTitle = new QLabel(QStringLiteral("Inicio"), topBar);
+    m_screenTitle->setObjectName(QStringLiteral("topbarTitle"));
+    m_screenSubtitle = new QLabel(QStringLiteral("Panel general · datos demostrativos"), topBar);
+    m_screenSubtitle->setObjectName(QStringLiteral("topbarSubtitle"));
+    titleColumn->addWidget(m_screenTitle);
+    titleColumn->addWidget(m_screenSubtitle);
+
+    auto *searchBox = new QFrame(topBar);
+    searchBox->setObjectName(QStringLiteral("searchBox"));
+    searchBox->setFixedWidth(310);
+    auto *searchLayout = new QHBoxLayout(searchBox);
+    searchLayout->setContentsMargins(0, 0, 0, 0);
+    searchLayout->setSpacing(8);
+
+    auto *searchIcon = new QLabel(searchBox);
+    searchIcon->setPixmap(gymtrack::theme::icon(QStringLiteral("search"),
+                                                QColor(QStringLiteral("#9CA3AF")), 16)
+                              .pixmap(QSize(16, 16)));
+    m_searchEdit = new QLineEdit(searchBox);
+    m_searchEdit->setObjectName(QStringLiteral("searchEdit"));
+    m_searchEdit->setPlaceholderText(QStringLiteral("Buscar en GymTrack..."));
+    m_searchEdit->setToolTip(QStringLiteral("Búsqueda visual (sin consultas reales)"));
+    searchLayout->addWidget(searchIcon);
+    searchLayout->addWidget(m_searchEdit);
+
+    auto *notifications = new QPushButton(topBar);
+    notifications->setObjectName(QStringLiteral("iconButton"));
+    notifications->setIcon(gymtrack::theme::icon(QStringLiteral("bell"),
+                                                 QColor(QStringLiteral("#F5F5F7")), 18));
+    notifications->setIconSize(QSize(18, 18));
+    notifications->setFixedSize(QSize(40, 40));
+    notifications->setCursor(Qt::PointingHandCursor);
+    notifications->setToolTip(QStringLiteral("Notificaciones (demostración)"));
+    connect(notifications, &QPushButton::clicked, this, []() {
+        gymtrack::theme::showDemoNotice(nullptr,
+                                        QStringLiteral("No tienes notificaciones nuevas en esta demo."));
+    });
+
+    auto *avatar = new QFrame(topBar);
+    avatar->setObjectName(QStringLiteral("avatarButton"));
+    avatar->setFixedSize(QSize(36, 36));
+    avatar->setToolTip(QStringLiteral("Usuario genérico"));
+    auto *avatarLayout = new QHBoxLayout(avatar);
+    avatarLayout->setContentsMargins(0, 0, 0, 0);
+    auto *avatarIcon = new QLabel(avatar);
+    avatarIcon->setPixmap(gymtrack::theme::icon(QStringLiteral("user"),
+                                                QColor(QStringLiteral("#FFFFFF")), 18)
+                              .pixmap(QSize(18, 18)));
+    avatarIcon->setAlignment(Qt::AlignCenter);
+    avatarLayout->addWidget(avatarIcon);
+
+    topLayout->addLayout(titleColumn, 1);
+    topLayout->addWidget(searchBox);
+    topLayout->addWidget(notifications);
+    topLayout->addWidget(avatar);
+
+    // --- Stack de pantallas ---
+    m_stack = new QStackedWidget(central);
+    m_stack->addWidget(new gymtrack::DashboardWidget(m_stack));
+    m_stack->addWidget(new gymtrack::EjerciciosWidget(m_stack));
+    m_stack->addWidget(new gymtrack::RutinasWidget(m_stack));
+    m_stack->addWidget(new gymtrack::ProgresoWidget(m_stack));
+
+    rightColumn->addWidget(topBar);
+    rightColumn->addWidget(m_stack, 1);
+    root->addLayout(rightColumn, 1);
+
+    connect(m_sidebar, &gymtrack::SidebarWidget::screenRequested, this, &MainWindow::showScreen);
+    connect(m_stack, &QStackedWidget::currentChanged, this, &MainWindow::updateTopBar);
+    connect(m_stack, &QStackedWidget::currentChanged,
+            m_sidebar, &gymtrack::SidebarWidget::setActiveIndex);
+}
+
+void MainWindow::showScreen(int index)
+{
+    if (index >= 0 && index < m_stack->count()) {
+        m_stack->setCurrentIndex(index);
+    }
+}
+
+void MainWindow::updateTopBar(int index)
+{
+    struct ScreenInfo {
+        const char *title;
+        const char *subtitle;
+    };
+    static const ScreenInfo info[] = {
+        {"Inicio", "Panel general · datos demostrativos"},
+        {"Ejercicios", "Catálogo de ejercicios · datos demostrativos"},
+        {"Rutinas", "Organiza tus entrenamientos · datos demostrativos"},
+        {"Progreso", "Historial y evolución · datos demostrativos"},
+    };
+
+    if (index < 0 || index >= 4) {
+        return;
+    }
+    m_screenTitle->setText(tr(info[index].title));
+    m_screenSubtitle->setText(tr(info[index].subtitle));
+}

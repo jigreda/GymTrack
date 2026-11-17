@@ -1,0 +1,31 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="styles/theme.qss">../styles/theme.qss</file>
+
+        <file alias="icons/home.svg">icons/home.svg</file>
+        <file alias="icons/dumbbell.svg">icons/dumbbell.svg</file>
+        <file alias="icons/calendar.svg">icons/calendar.svg</file>
+        <file alias="icons/chart.svg">icons/chart.svg</file>
+        <file alias="icons/search.svg">icons/search.svg</file>
+        <file alias="icons/bell.svg">icons/bell.svg</file>
+        <file alias="icons/settings.svg">icons/settings.svg</file>
+        <file alias="icons/plus.svg">icons/plus.svg</file>
+        <file alias="icons/edit.svg">icons/edit.svg</file>
+        <file alias="icons/trash.svg">icons/trash.svg</file>
+        <file alias="icons/close.svg">icons/close.svg</file>
+        <file alias="icons/filter.svg">icons/filter.svg</file>
+        <file alias="icons/user.svg">icons/user.svg</file>
+        <file alias="icons/flame.svg">icons/flame.svg</file>
+        <file alias="icons/target.svg">icons/target.svg</file>
+        <file alias="icons/clock.svg">icons/clock.svg</file>
+        <file alias="icons/layers.svg">icons/layers.svg</file>
+        <file alias="icons/activity.svg">icons/activity.svg</file>
+        <file alias="icons/check.svg">icons/check.svg</file>
+        <file alias="icons/save.svg">icons/save.svg</file>
+        <file alias="icons/bolt.svg">icons/bolt.svg</file>
+        <file alias="icons/chevron-right.svg">icons/chevron-right.svg</file>
+        <file alias="icons/chevron-down.svg">icons/chevron-down.svg</file>
+
+        <file alias="images/hero-figure.svg">images/hero-figure.svg</file>
+    </qresource>
+</RCC>

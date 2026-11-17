@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="300" viewBox="0 0 520 300" fill="none">
+  <defs>
+    <linearGradient id="body" x1="140" y1="30" x2="430" y2="280" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF781F" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#EF233C" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#7B1024" stop-opacity="0.35"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(345 145) rotate(90) scale(140 180)">
+      <stop stop-color="#EF233C" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#EF233C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="plate" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FF8A3D"/>
+      <stop offset="1" stop-color="#EF233C"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="345" cy="145" r="150" fill="url(#halo)"/>
+  <circle cx="345" cy="145" r="122" stroke="#EF233C" stroke-opacity="0.28" stroke-width="1.5"/>
+  <circle cx="345" cy="145" r="96" stroke="#FF781F" stroke-opacity="0.22" stroke-width="1.5"/>
+  <path d="M345 18v34M345 238v34M218 145h34M438 145h34" stroke="#FF781F" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Silueta deportiva abstracta -->
+  <circle cx="330" cy="62" r="21" fill="url(#body)"/>
+  <path d="M308 91c14-9 31-9 46 1l16 61-20 9-9-33-6 58 30 55-20 12-37-50-6-55-26 43-22-13 33-56-3-32Z" fill="url(#body)"/>
+  <path d="m312 103-58 30 8 18 62-27M365 101l55-25 8 19-57 31" stroke="url(#body)" stroke-width="17" stroke-linecap="round"/>
+  <path d="m254 133-4-34M420 76l4 34" stroke="url(#plate)" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="250" cy="91" r="17" fill="url(#plate)"/>
+  <circle cx="424" cy="114" r="17" fill="url(#plate)"/>
+  <circle cx="250" cy="91" r="7" fill="#191C26" fill-opacity="0.55"/>
+  <circle cx="424" cy="114" r="7" fill="#191C26" fill-opacity="0.55"/>
+
+  <path d="m406 35 16 16-11 3 6 20-23-22 12-2-9-15Z" fill="#FF781F" fill-opacity="0.9"/>
+  <path d="M78 250h330" stroke="#EF233C" stroke-opacity="0.5" stroke-width="2" stroke-linecap="round"/>
+  <path d="M104 262h210" stroke="#FF781F" stroke-opacity="0.25" stroke-width="2" stroke-linecap="round"/>
+</svg>
