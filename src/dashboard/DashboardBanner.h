@@ -1,14 +1,11 @@
 #pragma once
 
-#include <QSize>
-#include <QSvgRenderer>
+#include <QPixmap>
 #include <QWidget>
-
-class QLabel;
 
 namespace gymtrack {
 
-/* Banner principal del dashboard, compuesto únicamente con QPainter + SVG local. */
+/* Banner principal: fotografía deportiva local + superposición oscura. */
 class DashboardBanner : public QWidget
 {
     Q_OBJECT
@@ -20,8 +17,7 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    QSvgRenderer m_hero;
-    QSize m_heroDefaultSize;
+    QPixmap m_photo;
 };
 
 } // namespace gymtrack

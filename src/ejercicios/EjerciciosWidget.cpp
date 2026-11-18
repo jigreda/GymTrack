@@ -63,10 +63,10 @@ QWidget *EjerciciosWidget::buildContent()
     searchInner->setSpacing(8);
     auto *searchIcon = new QLabel(searchBox);
     searchIcon->setPixmap(theme::icon(QStringLiteral("search"),
-                                      QColor(QStringLiteral("#9CA3AF")), 16)
+                                      theme::color::muted(), 16)
                               .pixmap(QSize(16, 16)));
     m_searchEdit = new QLineEdit(searchBox);
-    m_searchEdit->setObjectName(QStringLiteral("formInput"));
+    m_searchEdit->setObjectName(QStringLiteral("searchEdit"));
     m_searchEdit->setPlaceholderText(QStringLiteral("Buscar ejercicio..."));
     searchInner->addWidget(searchIcon);
     searchInner->addWidget(m_searchEdit);
@@ -84,7 +84,7 @@ QWidget *EjerciciosWidget::buildContent()
                                          QStringLiteral("ghostButton"),
                                          filterPanel,
                                          16);
-    clearButton->setMinimumHeight(38);
+    clearButton->setMinimumHeight(34);
     connect(clearButton, &QPushButton::clicked, this, &EjerciciosWidget::clearFilters);
 
     filterLayout->addWidget(searchBox, 2);
@@ -126,7 +126,7 @@ void EjerciciosWidget::fillTable(QTableWidget *table)
                           {QStringLiteral("ID"), QStringLiteral("Nombre"),
                            QStringLiteral("Grupo muscular"), QStringLiteral("Descripción"),
                            QStringLiteral("Acciones")},
-                          46);
+                          38);
 
     struct Row {
         const char *id;
@@ -163,7 +163,7 @@ void EjerciciosWidget::fillTable(QTableWidget *table)
         });
         table->setCellWidget(row, 4, actions.widget);
     }
-    table->setMinimumHeight(320);
+    table->setMinimumHeight(280);
 }
 
 void EjerciciosWidget::openNewExerciseDialog()
