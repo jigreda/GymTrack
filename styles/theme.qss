@@ -766,3 +766,65 @@ QToolTip {
     border-radius: 5px;
     padding: 5px;
 }
+
+/* --------------------------------------------------------------------------
+   Tutorial de bienvenida
+   -------------------------------------------------------------------------- */
+
+QDialog#appDialog QLabel#tutorialEyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #E71932;
+}
+
+QDialog#appDialog QLabel#tutorialTitle {
+    font-size: 24px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+QDialog#appDialog QLabel#tutorialBody {
+    font-size: 13px;
+    color: #C8C8C8;
+}
+
+QDialog#appDialog QLabel#tutorialTipTitle {
+    font-size: 13px;
+    font-weight: 700;
+    color: #FF465C;
+}
+
+QDialog#appDialog QLabel#tutorialFinal {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+    background-color: #1A1A1A;
+    border-left: 3px solid #E71932;
+    border-radius: 6px;
+    padding: 12px 14px;
+}
+
+QDialog#appDialog QLabel#tutorialPhoto {
+    background-color: #141414;
+    border: 1px solid #303030;
+    border-radius: 12px;
+}
+
+QDialog#appDialog QFrame#tutorialCard {
+    background-color: #141414;
+    border: 1px solid #303030;
+    border-radius: 10px;
+}
+
+QDialog#appDialog QProgressBar#tutorialProgress {
+    background-color: #202020;
+    border: 0;
+    border-radius: 3px;
+    height: 6px;
+}
+
+QDialog#appDialog QProgressBar#tutorialProgress::chunk {
+    background-color: #E71932;
+    border-radius: 3px;
+}

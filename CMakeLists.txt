@@ -75,6 +75,9 @@ set(GYMTRACK_SOURCES
     src/progreso/ProgresoWidget.cpp
     src/progreso/WorkoutDialog.h
     src/progreso/WorkoutDialog.cpp
+
+    src/tutorial/WelcomeTutorialDialog.h
+    src/tutorial/WelcomeTutorialDialog.cpp
 )
 
 qt_add_executable(GymTrack WIN32

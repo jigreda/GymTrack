@@ -29,6 +29,7 @@ public:
 private slots:
     void showScreen(int index);
     void updateTopBar(int index);
+    void openTutorial();
 
 private:
     void buildUi();

@@ -7,7 +7,9 @@
 #include "ejercicios/EjerciciosWidget.h"
 #include "progreso/ProgresoWidget.h"
 #include "rutinas/RutinasWidget.h"
+#include "tutorial/WelcomeTutorialDialog.h"
 
+#include <QDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -136,6 +138,7 @@ void MainWindow::buildUi()
     root->addLayout(rightColumn, 1);
 
     connect(m_sidebar, &gymtrack::SidebarWidget::screenRequested, this, &MainWindow::showScreen);
+    connect(m_sidebar, &gymtrack::SidebarWidget::tutorialRequested, this, &MainWindow::openTutorial);
     connect(m_stack, &QStackedWidget::currentChanged, this, &MainWindow::updateTopBar);
     connect(m_stack, &QStackedWidget::currentChanged,
             m_sidebar, &gymtrack::SidebarWidget::setActiveIndex);
@@ -146,6 +149,12 @@ void MainWindow::showScreen(int index)
     if (index >= 0 && index < m_stack->count()) {
         m_stack->setCurrentIndex(index);
     }
+}
+
+void MainWindow::openTutorial()
+{
+    gymtrack::WelcomeTutorialDialog dialog(this);
+    dialog.exec();
 }
 
 void MainWindow::updateTopBar(int index)

@@ -33,6 +33,7 @@ public slots:
 
 signals:
     void screenRequested(int index);
+    void tutorialRequested();
 
 private:
     void buildUi();
