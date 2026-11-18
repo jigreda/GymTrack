@@ -134,7 +134,7 @@ void SidebarWidget::buildUi()
                                         QStringLiteral("navButton"),
                                         this,
                                         20,
-                                        QColor(QStringLiteral("#F5F5F7")));
+                                        theme::color::text());
         button->setCheckable(true);
         button->setMinimumHeight(46);
         button->setToolTip(tr(items[i].text));
@@ -152,7 +152,7 @@ void SidebarWidget::buildUi()
                                             QStringLiteral("navButton"),
                                             this,
                                             18,
-                                            QColor(QStringLiteral("#9CA3AF")));
+                                            theme::color::muted());
     settingsButton->setMinimumHeight(42);
     settingsButton->setToolTip(QStringLiteral("Configuración (demostración)"));
     connect(settingsButton, &QPushButton::clicked, this, []() {

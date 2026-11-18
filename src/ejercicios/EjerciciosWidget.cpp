@@ -63,7 +63,7 @@ QWidget *EjerciciosWidget::buildContent()
     searchInner->setSpacing(8);
     auto *searchIcon = new QLabel(searchBox);
     searchIcon->setPixmap(theme::icon(QStringLiteral("search"),
-                                      QColor(QStringLiteral("#9CA3AF")), 16)
+                                      theme::color::muted(), 16)
                               .pixmap(QSize(16, 16)));
     m_searchEdit = new QLineEdit(searchBox);
     m_searchEdit->setObjectName(QStringLiteral("formInput"));

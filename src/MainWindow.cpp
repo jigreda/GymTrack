@@ -82,7 +82,7 @@ void MainWindow::buildUi()
 
     auto *searchIcon = new QLabel(searchBox);
     searchIcon->setPixmap(gymtrack::theme::icon(QStringLiteral("search"),
-                                                QColor(QStringLiteral("#9CA3AF")), 16)
+                                                gymtrack::theme::color::muted(), 16)
                               .pixmap(QSize(16, 16)));
     m_searchEdit = new QLineEdit(searchBox);
     m_searchEdit->setObjectName(QStringLiteral("searchEdit"));
@@ -94,7 +94,7 @@ void MainWindow::buildUi()
     auto *notifications = new QPushButton(topBar);
     notifications->setObjectName(QStringLiteral("iconButton"));
     notifications->setIcon(gymtrack::theme::icon(QStringLiteral("bell"),
-                                                 QColor(QStringLiteral("#F5F5F7")), 18));
+                                                 gymtrack::theme::color::text(), 18));
     notifications->setIconSize(QSize(18, 18));
     notifications->setFixedSize(QSize(40, 40));
     notifications->setCursor(Qt::PointingHandCursor);

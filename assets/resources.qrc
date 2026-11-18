@@ -28,5 +28,11 @@
 
         <file alias="images/hero-figure.svg">images/hero-figure.svg</file>
         <file alias="images/logo.png">images/logo.png</file>
+        <file alias="images/hero-gym.jpg">images/hero-gym.jpg</file>
+        <file alias="images/stat-equipment.jpg">images/stat-equipment.jpg</file>
+        <file alias="images/stat-weights.jpg">images/stat-weights.jpg</file>
+        <file alias="images/routine-push.jpg">images/routine-push.jpg</file>
+        <file alias="images/routine-pull.jpg">images/routine-pull.jpg</file>
+        <file alias="images/routine-legs.jpg">images/routine-legs.jpg</file>
     </qresource>
 </RCC>

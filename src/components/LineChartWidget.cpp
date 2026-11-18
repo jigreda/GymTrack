@@ -51,7 +51,7 @@ void LineChartWidget::paintEvent(QPaintEvent *event)
     }
 
     // Fondo del área de graficado.
-    painter.fillRect(plot, QColor(17, 19, 27, 150));
+    painter.fillRect(plot, QColor(8, 8, 8, 170));
 
     // Rango de valores con un pequeño margen.
     double minValue = 0.0;
@@ -90,12 +90,12 @@ void LineChartWidget::paintEvent(QPaintEvent *event)
     for (int i = 0; i <= horizontalLines; ++i) {
         const double ratio = static_cast<double>(i) / horizontalLines;
         const int y = qRound(plot.bottom() - ratio * plot.height());
-        QPen gridPen(QColor(QStringLiteral("#232735")), 1, Qt::SolidLine);
+        QPen gridPen(QColor(QStringLiteral("#242424")), 1, Qt::SolidLine);
         painter.setPen(gridPen);
         painter.drawLine(plot.left(), y, plot.right(), y);
 
         const int labelValue = qRound(minValue + ratio * (maxValue - minValue));
-        painter.setPen(QColor(QStringLiteral("#5F6675")));
+        painter.setPen(QColor(QStringLiteral("#7A7A7A")));
         painter.drawText(plot.left() - 10 - metrics.horizontalAdvance(QString::number(labelValue)),
                          y + metrics.height() / 2 - 2,
                          QString::number(labelValue));
@@ -106,11 +106,11 @@ void LineChartWidget::paintEvent(QPaintEvent *event)
     for (int i = 0; i < count; ++i) {
         const double ratio = count <= 1 ? 0.0 : static_cast<double>(i) / (count - 1);
         const int x = qRound(plot.left() + ratio * plot.width());
-        painter.setPen(QPen(QColor(QStringLiteral("#20242F")), 1, Qt::SolidLine));
+        painter.setPen(QPen(QColor(QStringLiteral("#1A1A1A")), 1, Qt::SolidLine));
         painter.drawLine(x, plot.top(), x, plot.bottom());
 
         if (i < m_labels.size()) {
-            painter.setPen(QColor(QStringLiteral("#5F6675")));
+            painter.setPen(QColor(QStringLiteral("#7A7A7A")));
             const int textWidth = metrics.horizontalAdvance(m_labels.at(i));
             painter.drawText(qMax(plot.left(), x - textWidth / 2),
                              plot.bottom() + 20,
@@ -173,8 +173,8 @@ void LineChartWidget::paintEvent(QPaintEvent *event)
             painter.setBrush(series.color);
             painter.drawEllipse(point, 4.5, 4.5);
 
-            painter.setPen(QPen(QColor(QStringLiteral("#F5F5F7")), 1.2));
-            painter.setBrush(QColor(QStringLiteral("#191C26")));
+            painter.setPen(QPen(QColor(QStringLiteral("#FFFFFF")), 1.2));
+            painter.setBrush(QColor(QStringLiteral("#141414")));
             painter.drawEllipse(point, 2.0, 2.0);
         }
     }
@@ -185,7 +185,7 @@ void LineChartWidget::paintEvent(QPaintEvent *event)
         captionFont.setPointSize(8);
         captionFont.setBold(true);
         painter.setFont(captionFont);
-        painter.setPen(QColor(QStringLiteral("#6B7280")));
+        painter.setPen(QColor(QStringLiteral("#7A7A7A")));
         painter.drawText(rect().adjusted(0, 4, -18, 0), Qt::AlignRight | Qt::AlignTop, m_caption);
     }
 }

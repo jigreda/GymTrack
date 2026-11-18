@@ -16,16 +16,16 @@ namespace gymtrack {
 namespace theme {
 
 namespace color {
-QColor background() { return QColor(QStringLiteral("#0B0D12")); }
-QColor sidebar()    { return QColor(QStringLiteral("#11131B")); }
-QColor card()       { return QColor(QStringLiteral("#191C26")); }
-QColor panel()      { return QColor(QStringLiteral("#20242F")); }
-QColor red()        { return QColor(QStringLiteral("#EF233C")); }
-QColor brightRed()  { return QColor(QStringLiteral("#FF3048")); }
-QColor orange()     { return QColor(QStringLiteral("#FF781F")); }
-QColor text()       { return QColor(QStringLiteral("#F5F5F7")); }
-QColor muted()      { return QColor(QStringLiteral("#9CA3AF")); }
-QColor border()     { return QColor(QStringLiteral("#303440")); }
+QColor background() { return QColor(QStringLiteral("#080808")); }
+QColor sidebar()    { return QColor(QStringLiteral("#0D0D0D")); }
+QColor card()       { return QColor(QStringLiteral("#141414")); }
+QColor panel()      { return QColor(QStringLiteral("#202020")); }
+QColor red()        { return QColor(QStringLiteral("#E71932")); }
+QColor brightRed()  { return QColor(QStringLiteral("#FF243D")); }
+QColor orange()     { return QColor(QStringLiteral("#FF7518")); }
+QColor text()       { return QColor(QStringLiteral("#FFFFFF")); }
+QColor muted()      { return QColor(QStringLiteral("#A6A6A6")); }
+QColor border()     { return QColor(QStringLiteral("#303030")); }
 } // namespace color
 
 QString styleSheet()
@@ -69,7 +69,7 @@ QIcon icon(const QString &key, const QColor &tint, int size)
     QImage disabledImage = image.copy();
     QPainter disabledPainter(&disabledImage);
     disabledPainter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    disabledPainter.fillRect(disabledImage.rect(), QColor(QStringLiteral("#4B5160")));
+    disabledPainter.fillRect(disabledImage.rect(), QColor(QStringLiteral("#4A4A4A")));
     disabledPainter.end();
 
     QPixmap disabled = QPixmap::fromImage(disabledImage);
@@ -141,7 +141,7 @@ QPushButton *actionButton(const QString &iconKey, const QString &tooltip, QWidge
 {
     auto *button = new QPushButton(parent);
     button->setObjectName(QStringLiteral("tableActionButton"));
-    button->setIcon(icon(iconKey, QColor(QStringLiteral("#FF8A9A")), 16));
+    button->setIcon(icon(iconKey, QColor(QStringLiteral("#FF6B7D")), 16));
     button->setIconSize(QSize(16, 16));
     button->setToolTip(tooltip);
     button->setCursor(Qt::PointingHandCursor);

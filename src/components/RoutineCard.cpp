@@ -50,7 +50,7 @@ RoutineCard::RoutineCard(const QString &title,
 
     auto *arrow = new QLabel(this);
     arrow->setPixmap(theme::icon(QStringLiteral("chevron-right"),
-                                 QColor(QStringLiteral("#6B7280")), 16).pixmap(QSize(16, 16)));
+                                 QColor(QStringLiteral("#7A7A7A")), 16).pixmap(QSize(16, 16)));
     arrow->setAlignment(Qt::AlignCenter);
 
     root->addWidget(m_iconBox);
