@@ -30,6 +30,7 @@ private slots:
     void showScreen(int index);
     void updateTopBar(int index);
     void openTutorial();
+    void showFirstRunTutorial();
 
 private:
     void buildUi();

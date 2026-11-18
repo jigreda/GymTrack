@@ -2,6 +2,7 @@
 
 #include "Theme.h"
 #include "core/GymSession.h"
+#include "core/TutorialPreferences.h"
 #include "components/SidebarWidget.h"
 #include "dashboard/DashboardWidget.h"
 #include "ejercicios/EjerciciosWidget.h"
@@ -17,7 +18,9 @@
 #include <QLineEdit>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSettings>
 #include <QSize>
+#include <QTimer>
 #include <QVBoxLayout>
 
 MainWindow::MainWindow(QWidget *parent)
@@ -40,6 +43,11 @@ MainWindow::MainWindow(QWidget *parent)
     buildUi();
     m_stack->setCurrentIndex(0);
     updateTopBar(0);
+
+    QSettings settings;
+    if (!gymtrack::tutorial::isCompleted(settings)) {
+        QTimer::singleShot(0, this, &MainWindow::showFirstRunTutorial);
+    }
 }
 
 void MainWindow::buildUi()
@@ -149,6 +157,17 @@ void MainWindow::showScreen(int index)
     if (index >= 0 && index < m_stack->count()) {
         m_stack->setCurrentIndex(index);
     }
+}
+
+void MainWindow::showFirstRunTutorial()
+{
+    QSettings settings;
+    if (gymtrack::tutorial::isCompleted(settings)) {
+        return;
+    }
+    gymtrack::WelcomeTutorialDialog dialog(this);
+    dialog.exec();
+    gymtrack::tutorial::markCompleted(settings, true);
 }
 
 void MainWindow::openTutorial()

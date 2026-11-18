@@ -28,6 +28,8 @@ set(GYMTRACK_CORE_SOURCES
     src/core/RoutineModels.cpp
     src/core/GymSession.h
     src/core/GymSession.cpp
+    src/core/TutorialPreferences.h
+    src/core/TutorialPreferences.cpp
 )
 
 add_library(gymtrack_core STATIC ${GYMTRACK_CORE_SOURCES})
