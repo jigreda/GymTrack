@@ -6,6 +6,7 @@
 #include "StyledButton.h"
 #include "Theme.h"
 #include "DashboardBanner.h"
+#include "PersonalRecordsPanel.h"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -51,16 +52,24 @@ QWidget *DashboardWidget::buildContent()
     statsRow->addWidget(new StatCard(QStringLiteral("Ejercicios registrados"),
                                      QStringLiteral("24"),
                                      QStringLiteral("dumbbell"),
-                                     content), 1);
+                                     content,
+                                     QStringLiteral("red"),
+                                     QStringLiteral(":/images/stat-equipment.jpg"),
+                                     QStringLiteral("photo")), 1);
     statsRow->addWidget(new StatCard(QStringLiteral("Rutinas creadas"),
                                      QStringLiteral("4"),
                                      QStringLiteral("calendar"),
                                      content,
-                                     QStringLiteral("orange")), 1);
+                                     QStringLiteral("orange"),
+                                     QString(),
+                                     QStringLiteral("calendar")), 1);
     statsRow->addWidget(new StatCard(QStringLiteral("Entrenamientos realizados"),
                                      QStringLiteral("18"),
                                      QStringLiteral("activity"),
-                                     content), 1);
+                                     content,
+                                     QStringLiteral("red"),
+                                     QStringLiteral(":/images/stat-weights.jpg"),
+                                     QStringLiteral("photo")), 1);
     layout->addLayout(statsRow);
 
     // --- Rutinas destacadas ---
@@ -90,21 +99,26 @@ QWidget *DashboardWidget::buildContent()
     auto *push = new RoutineCard(QStringLiteral("Push"),
                                  QStringLiteral("Pecho · Hombros · Tríceps"),
                                  QStringLiteral("dumbbell"),
-                                 content);
+                                 content,
+                                 QStringLiteral("red"),
+                                 QStringLiteral(":/images/routine-push.jpg"));
     push->setSelected(true);
     routinesRow->addWidget(push, 1);
     routinesRow->addWidget(new RoutineCard(QStringLiteral("Pull"),
                                            QStringLiteral("Espalda · Bíceps"),
                                            QStringLiteral("activity"),
                                            content,
-                                           QStringLiteral("orange")), 1);
+                                           QStringLiteral("orange"),
+                                           QStringLiteral(":/images/routine-pull.jpg")), 1);
     routinesRow->addWidget(new RoutineCard(QStringLiteral("Legs"),
                                            QStringLiteral("Piernas"),
                                            QStringLiteral("bolt"),
-                                           content), 1);
+                                           content,
+                                           QStringLiteral("red"),
+                                           QStringLiteral(":/images/routine-legs.jpg")), 1);
     layout->addLayout(routinesRow);
 
-    // --- Gráfico de progreso ---
+    // --- Evolución y récords personales ---
     auto *chartPanel = new QFrame(content);
     chartPanel->setObjectName(QStringLiteral("panel"));
     auto *chartLayout = new QVBoxLayout(chartPanel);
@@ -130,7 +144,12 @@ QWidget *DashboardWidget::buildContent()
 
     chartLayout->addLayout(chartHeader);
     chartLayout->addWidget(chart, 1);
-    layout->addWidget(chartPanel);
+
+    auto *insightsRow = new QHBoxLayout();
+    insightsRow->setSpacing(16);
+    insightsRow->addWidget(chartPanel, 2);
+    insightsRow->addWidget(new PersonalRecordsPanel(content), 1);
+    layout->addLayout(insightsRow);
 
     // --- Entrenamientos recientes ---
     auto *tablePanel = new QFrame(content);
@@ -151,7 +170,7 @@ QWidget *DashboardWidget::buildContent()
                           {QStringLiteral("Fecha"), QStringLiteral("Rutina"),
                            QStringLiteral("Ejercicio"), QStringLiteral("Peso"),
                            QStringLiteral("Repeticiones"), QStringLiteral("Acciones")},
-                          42);
+                          38);
     table->setRowCount(4);
 
     const QString rows[4][5] = {
@@ -175,7 +194,7 @@ QWidget *DashboardWidget::buildContent()
     }
     table->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Fixed);
     table->setColumnWidth(5, 100);
-    table->setMinimumHeight(228);
+    table->setMinimumHeight(216);
 
     tableLayout->addLayout(tableHeader);
     tableLayout->addWidget(table);

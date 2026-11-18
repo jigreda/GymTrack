@@ -2,12 +2,12 @@
 
 #include "Theme.h"
 
+#include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
-#include <QRadialGradient>
 #include <QVBoxLayout>
 
 namespace gymtrack {
@@ -16,39 +16,48 @@ DashboardBanner::DashboardBanner(QWidget *parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("banner"));
-    setFixedHeight(218);
+    setFixedHeight(224);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
-    m_hero.load(QStringLiteral(":/images/hero-figure.svg"));
-    m_heroDefaultSize = m_hero.defaultSize();
+    m_photo.load(QStringLiteral(":/images/hero-gym.jpg"));
 
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(36, 26, 36, 24);
-    layout->setSpacing(6);
+    layout->setContentsMargins(36, 28, 36, 22);
+    layout->setSpacing(4);
 
-    auto *kicker = new QLabel(QStringLiteral("ENTRENA CON INTENCIÓN"), this);
+    auto *kicker = new QLabel(QStringLiteral("POWERPULSE DASHBOARD"), this);
     kicker->setObjectName(QStringLiteral("bannerKicker"));
 
-    auto *title = new QLabel(QStringLiteral("GymTrack"), this);
+    auto *title = new QLabel(QStringLiteral("Bienvenido a GymTrack"), this);
     title->setObjectName(QStringLiteral("bannerTitle"));
 
     auto *subtitle = new QLabel(
-        QStringLiteral("Organiza tus rutinas. Registra tus entrenamientos. Supera tus límites."),
+        QStringLiteral("Organiza tus rutinas, registra tus entrenamientos y sigue tu progreso en el gimnasio."),
         this);
     subtitle->setObjectName(QStringLiteral("bannerSubtitle"));
     subtitle->setWordWrap(true);
-    subtitle->setMaximumWidth(560);
+    subtitle->setMaximumWidth(590);
 
-    auto *hint = new QLabel(QStringLiteral("POWERPULSE · INTERFAZ DEMOSTRATIVA"), this);
+    auto *hint = new QLabel(QStringLiteral("INTERFAZ DEMOSTRATIVA · DATOS FICTICIOS"), this);
     hint->setObjectName(QStringLiteral("fieldHint"));
+    hint->setMaximumWidth(560);
+
+    for (QLabel *label : {title, subtitle}) {
+        auto *shadow = new QGraphicsDropShadowEffect(label);
+        shadow->setBlurRadius(12);
+        shadow->setOffset(0, 1);
+        shadow->setColor(QColor(0, 0, 0, 210));
+        label->setGraphicsEffect(shadow);
+    }
 
     layout->addWidget(kicker);
     layout->addWidget(title);
+    layout->addSpacing(4);
     layout->addWidget(subtitle);
     layout->addStretch(1);
     layout->addWidget(hint);
 
-    theme::applyShadow(this, 22, 8, QColor(0, 0, 0, 170));
+    theme::applyShadow(this, 20, 7, QColor(0, 0, 0, 150));
 }
 
 void DashboardBanner::paintEvent(QPaintEvent *event)
@@ -57,6 +66,7 @@ void DashboardBanner::paintEvent(QPaintEvent *event)
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
 
     QRectF bounds = QRectF(rect()).adjusted(1, 1, -1, -1);
@@ -64,58 +74,47 @@ void DashboardBanner::paintEvent(QPaintEvent *event)
     rounded.addRoundedRect(bounds, 14, 14);
     painter.setClipPath(rounded);
 
-    QLinearGradient background(bounds.topLeft(), bounds.bottomRight());
-    background.setColorAt(0.0, QColor(QStringLiteral("#171A24")));
-    background.setColorAt(0.55, QColor(QStringLiteral("#11131B")));
-    background.setColorAt(1.0, QColor(QStringLiteral("#1A1018")));
-    painter.fillPath(rounded, background);
+    painter.fillPath(rounded, QColor(QStringLiteral("#080808")));
 
-    QRadialGradient glow(QPointF(bounds.right() - 90, bounds.center().y()), 220);
-    glow.setColorAt(0.0, QColor(239, 35, 60, 95));
-    glow.setColorAt(0.5, QColor(255, 120, 31, 35));
-    glow.setColorAt(1.0, QColor(11, 13, 18, 0));
-    painter.fillRect(bounds, glow);
-
-    // Franjas diagonales deportivas.
-    painter.setPen(Qt::NoPen);
-    for (int i = 0; i < 7; ++i) {
-        const int offset = i * 58;
-        QColor stripeColor = (i % 2 == 0)
-                ? QColor(239, 35, 60, 26)
-                : QColor(255, 120, 31, 18);
-        painter.setBrush(stripeColor);
-        painter.drawRect(QRectF(bounds.right() - offset - 18, bounds.top(), 9, bounds.height()));
+    // Fotografía deportiva real en el lado derecho, recortada sin distorsión.
+    if (!m_photo.isNull()) {
+        const QRectF photoArea(bounds.left() + bounds.width() * 0.40,
+                               bounds.top(),
+                               bounds.width() * 0.60,
+                               bounds.height());
+        QPixmap scaled = m_photo.scaled(photoArea.size().toSize(),
+                                       Qt::KeepAspectRatioByExpanding,
+                                       Qt::SmoothTransformation);
+        const QRectF target(photoArea.left() + (photoArea.width() - scaled.width()) / 2.0,
+                            photoArea.top() + (photoArea.height() - scaled.height()) / 2.0,
+                            scaled.width(),
+                            scaled.height());
+        painter.drawPixmap(target, scaled, QRectF(scaled.rect()));
     }
 
-    // Texto de fondo tipo watermark.
-    QFont ghostFont = painter.font();
-    ghostFont.setBold(true);
-    ghostFont.setPointSize(76);
-    painter.setFont(ghostFont);
-    painter.setPen(QColor(255, 255, 255, 14));
-    painter.drawText(bounds.adjusted(0, -12, -20, 0),
-                     Qt::AlignRight | Qt::AlignVCenter,
-                     QStringLiteral("POWER"));
+    // Superposición oscura: texto legible a la izquierda, foto visible a la derecha.
+    QLinearGradient overlay(bounds.left(), 0, bounds.right(), 0);
+    overlay.setColorAt(0.00, QColor(8, 8, 8, 255));
+    overlay.setColorAt(0.38, QColor(8, 8, 8, 240));
+    overlay.setColorAt(0.68, QColor(8, 8, 8, 175));
+    overlay.setColorAt(1.00, QColor(8, 8, 8, 105));
+    painter.fillPath(rounded, overlay);
 
-    // Ilustración deportiva local.
-    if (m_hero.isValid() && m_heroDefaultSize.isValid()) {
-        const double availableHeight = bounds.height() * 1.02;
-        const double ratio = availableHeight / m_heroDefaultSize.height();
-        const QSizeF heroSize(m_heroDefaultSize.width() * ratio,
-                              m_heroDefaultSize.height() * ratio);
-        const QRectF heroRect(bounds.right() - heroSize.width() + 18,
-                              bounds.bottom() - heroSize.height() - 2,
-                              heroSize.width(),
-                              heroSize.height());
-        m_hero.render(&painter, heroRect);
-    }
+    QLinearGradient bottomGlow(bounds.left(), bounds.bottom(), bounds.left(), bounds.bottom() - 46);
+    bottomGlow.setColorAt(0.0, QColor(231, 25, 50, 70));
+    bottomGlow.setColorAt(1.0, QColor(231, 25, 50, 0));
+    painter.fillRect(QRectF(bounds.left(), bounds.bottom() - 46, bounds.width(), 46), bottomGlow);
 
-    // Línea de acento inferior.
+    // Acento rojo discreto junto al bloque de texto.
+    painter.fillRect(QRectF(bounds.left() + 22, bounds.top() + 28, 3, 62),
+                     theme::color::red());
+
+    // Línea inferior de acento.
     QLinearGradient accent(bounds.left(), 0, bounds.right(), 0);
-    accent.setColorAt(0.0, QColor(QStringLiteral("#EF233C")));
-    accent.setColorAt(0.55, QColor(QStringLiteral("#FF3048")));
-    accent.setColorAt(1.0, QColor(QStringLiteral("#FF781F")));
-    painter.fillRect(QRectF(bounds.left(), bounds.bottom() - 4, bounds.width(), 4), accent);
+    accent.setColorAt(0.0, QColor(QStringLiteral("#E71932")));
+    accent.setColorAt(0.7, QColor(QStringLiteral("#FF243D")));
+    accent.setColorAt(1.0, QColor(QStringLiteral("#FF7518")));
+    painter.fillRect(QRectF(bounds.left(), bounds.bottom() - 3, bounds.width(), 3), accent);
 }
 
 } // namespace gymtrack

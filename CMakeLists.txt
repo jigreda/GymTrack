@@ -42,6 +42,8 @@ set(GYMTRACK_SOURCES
     src/dashboard/DashboardWidget.cpp
     src/dashboard/DashboardBanner.h
     src/dashboard/DashboardBanner.cpp
+    src/dashboard/PersonalRecordsPanel.h
+    src/dashboard/PersonalRecordsPanel.cpp
 
     src/ejercicios/EjerciciosWidget.h
     src/ejercicios/EjerciciosWidget.cpp
