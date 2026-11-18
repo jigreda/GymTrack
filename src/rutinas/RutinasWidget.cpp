@@ -119,13 +119,20 @@ QWidget *RutinasWidget::buildContent()
         QStringLiteral("red"),
         QStringLiteral("orange"),
     };
+    const QString imagePaths[] = {
+        QStringLiteral(":/images/routine-push.jpg"),
+        QStringLiteral(":/images/routine-pull.jpg"),
+        QStringLiteral(":/images/routine-legs.jpg"),
+        QStringLiteral(":/images/hero-gym.jpg"),
+    };
 
     for (int i = 0; i < routines.size(); ++i) {
         auto *card = new RoutineCard(QString::fromUtf8(routines.at(i).name),
                                      QString::fromUtf8(routines.at(i).description),
                                      icons[i],
                                      leftPanel,
-                                     accents[i]);
+                                     accents[i],
+                                     imagePaths[i]);
         m_routineCards.append(card);
         leftLayout->addWidget(card);
         connect(card, &RoutineCard::clicked, this, [this, i]() { selectRoutine(i); });
@@ -167,7 +174,7 @@ QWidget *RutinasWidget::buildContent()
                                          QStringLiteral("save"), QStringLiteral("primaryButton"),
                                          rightPanel, 16);
     for (StyledButton *button : {addExercise, removeExercise, editRoutine, deleteRoutine, saveChanges}) {
-        button->setMinimumHeight(36);
+        button->setMinimumHeight(32);
         controls->addWidget(button);
     }
     rightLayout->addLayout(controls);
@@ -190,7 +197,7 @@ QWidget *RutinasWidget::buildContent()
                           {QStringLiteral("Ejercicio"), QStringLiteral("Grupo muscular"),
                            QStringLiteral("Series"), QStringLiteral("Repeticiones"),
                            QStringLiteral("Peso objetivo"), QStringLiteral("Acciones")},
-                          44);
+                          38);
     rightLayout->addWidget(m_detailTable, 1);
 
     splitter->addWidget(leftPanel);

@@ -141,11 +141,11 @@ QPushButton *actionButton(const QString &iconKey, const QString &tooltip, QWidge
 {
     auto *button = new QPushButton(parent);
     button->setObjectName(QStringLiteral("tableActionButton"));
-    button->setIcon(icon(iconKey, QColor(QStringLiteral("#FF6B7D")), 16));
-    button->setIconSize(QSize(16, 16));
+    button->setIcon(icon(iconKey, QColor(QStringLiteral("#FF6B7D")), 14));
+    button->setIconSize(QSize(14, 14));
     button->setToolTip(tooltip);
     button->setCursor(Qt::PointingHandCursor);
-    button->setFixedSize(QSize(30, 30));
+    button->setFixedSize(QSize(28, 28));
     return button;
 }
 

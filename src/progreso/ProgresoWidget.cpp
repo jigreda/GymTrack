@@ -56,12 +56,19 @@ QWidget *ProgresoWidget::buildContent()
     auto *statsRow = new QHBoxLayout();
     statsRow->setSpacing(16);
     statsRow->addWidget(new StatCard(QStringLiteral("Entrenamientos realizados"),
-                                     QStringLiteral("18"), QStringLiteral("activity"), content), 1);
+                                     QStringLiteral("18"), QStringLiteral("activity"),
+                                     content, QStringLiteral("red"),
+                                     QStringLiteral(":/images/hero-gym.jpg"),
+                                     QStringLiteral("photo")), 1);
     statsRow->addWidget(new StatCard(QStringLiteral("Peso máximo registrado"),
                                      QStringLiteral("100 kg"), QStringLiteral("target"),
-                                     content, QStringLiteral("orange")), 1);
+                                     content, QStringLiteral("orange"),
+                                     QStringLiteral(":/images/stat-weights.jpg"),
+                                     QStringLiteral("photo")), 1);
     statsRow->addWidget(new StatCard(QStringLiteral("Último entrenamiento"),
-                                     QStringLiteral("Push"), QStringLiteral("calendar"), content), 1);
+                                     QStringLiteral("Push"), QStringLiteral("calendar"),
+                                     content, QStringLiteral("red"),
+                                     QString(), QStringLiteral("calendar")), 1);
     layout->addLayout(statsRow);
 
     // --- Filtros visuales ---
@@ -92,7 +99,7 @@ QWidget *ProgresoWidget::buildContent()
     auto *applyButton = new StyledButton(QStringLiteral("Aplicar filtros"),
                                          QStringLiteral("filter"), QStringLiteral("ghostButton"),
                                          filterPanel, 16);
-    applyButton->setMinimumHeight(38);
+    applyButton->setMinimumHeight(34);
     connect(applyButton, &QPushButton::clicked, this, &ProgresoWidget::applyFiltersDemo);
 
     auto *addLabel = new QLabel(QStringLiteral("Filtros visuales · sin consultas reales"), filterPanel);
@@ -127,7 +134,7 @@ QWidget *ProgresoWidget::buildContent()
                            QStringLiteral("Ejercicio"), QStringLiteral("Series realizadas"),
                            QStringLiteral("Repeticiones"), QStringLiteral("Peso"),
                            QStringLiteral("Acciones")},
-                          42);
+                          38);
     historyTable->setRowCount(4);
 
     const QString rows[4][6] = {
@@ -149,7 +156,7 @@ QWidget *ProgresoWidget::buildContent()
         });
         historyTable->setCellWidget(row, 6, actions.widget);
     }
-    historyTable->setMinimumHeight(230);
+    historyTable->setMinimumHeight(216);
 
     historyLayout->addLayout(historyHeader);
     historyLayout->addWidget(historyTable);
@@ -180,7 +187,7 @@ QWidget *ProgresoWidget::buildContent()
                       QStringLiteral("ABR"), QStringLiteral("MAY"), QStringLiteral("JUN"),
                       QStringLiteral("JUL"), QStringLiteral("AGO")});
     chart->setSeries({{QStringLiteral("Peso máximo"),
-                       theme::color::orange(),
+                       theme::color::red(),
                        {55.0, 61.0, 60.0, 70.0, 76.0, 84.0, 92.0, 100.0}}});
     chart->setMinimumWidth(360);
 
@@ -188,7 +195,7 @@ QWidget *ProgresoWidget::buildContent()
     theme::configureTable(evolutionTable,
                           {QStringLiteral("Fecha"), QStringLiteral("Ejercicio"),
                            QStringLiteral("Peso máximo")},
-                          40);
+                          36);
     evolutionTable->setRowCount(4);
     const QString evolutionRows[4][3] = {
         {"2026-05-10", "Press de banca", "70 kg"},
