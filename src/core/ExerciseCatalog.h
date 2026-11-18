@@ -1,0 +1,36 @@
+#pragma once
+
+#include "TrainingTypes.h"
+
+#include <QVector>
+
+namespace gymtrack {
+namespace core {
+
+struct Exercise {
+    QString id;
+    QString name;
+    MuscleGroup muscleGroup = MuscleGroup::All;
+    QString description;
+    TrainingCategory category = TrainingCategory::All;
+};
+
+/* Catálogo demostrativo único. No hay SQLite: los datos viven en el binario. */
+class ExerciseCatalog
+{
+public:
+    static const QVector<Exercise> &all();
+
+    static QVector<Exercise> filter(TrainingCategory category = TrainingCategory::All,
+                                    const QString &nameSearch = QString(),
+                                    MuscleGroup group = MuscleGroup::All);
+
+    static QVector<Exercise> byCategory(TrainingCategory category);
+    static QStringList names(TrainingCategory category = TrainingCategory::All);
+
+    static const Exercise *findById(const QString &id);
+    static bool contains(const QString &id);
+};
+
+} // namespace core
+} // namespace gymtrack

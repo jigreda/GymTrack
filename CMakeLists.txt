@@ -18,6 +18,22 @@ find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg SvgWidgets)
 
 qt_standard_project_setup()
 
+# Capa de dominio reutilizable por la interfaz y por las pruebas.
+set(GYMTRACK_CORE_SOURCES
+    src/core/TrainingTypes.h
+    src/core/TrainingTypes.cpp
+    src/core/ExerciseCatalog.h
+    src/core/ExerciseCatalog.cpp
+    src/core/RoutineModels.h
+    src/core/RoutineModels.cpp
+    src/core/GymSession.h
+    src/core/GymSession.cpp
+)
+
+add_library(gymtrack_core STATIC ${GYMTRACK_CORE_SOURCES})
+target_include_directories(gymtrack_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(gymtrack_core PUBLIC Qt6::Core)
+
 set(GYMTRACK_SOURCES
     src/main.cpp
     src/MainWindow.h
@@ -72,6 +88,7 @@ target_include_directories(GymTrack PRIVATE
 )
 
 target_link_libraries(GymTrack PRIVATE
+    gymtrack_core
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
