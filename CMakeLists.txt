@@ -36,8 +36,7 @@ add_library(gymtrack_core STATIC ${GYMTRACK_CORE_SOURCES})
 target_include_directories(gymtrack_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(gymtrack_core PUBLIC Qt6::Core)
 
-set(GYMTRACK_SOURCES
-    src/main.cpp
+set(GYMTRACK_UI_SOURCES
     src/MainWindow.h
     src/MainWindow.cpp
 
@@ -82,17 +81,12 @@ set(GYMTRACK_SOURCES
     src/tutorial/WelcomeTutorialDialog.cpp
 )
 
-qt_add_executable(GymTrack WIN32
-    ${GYMTRACK_SOURCES}
-    assets/resources.qrc
-)
-
-target_include_directories(GymTrack PRIVATE
+add_library(gymtrack_widgets STATIC ${GYMTRACK_UI_SOURCES})
+target_include_directories(gymtrack_widgets PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/components
 )
-
-target_link_libraries(GymTrack PRIVATE
+target_link_libraries(gymtrack_widgets PUBLIC
     gymtrack_core
     Qt6::Core
     Qt6::Gui
@@ -101,13 +95,27 @@ target_link_libraries(GymTrack PRIVATE
     Qt6::SvgWidgets
 )
 
+qt_add_executable(GymTrack WIN32
+    src/main.cpp
+    assets/resources.qrc
+)
+target_link_libraries(GymTrack PRIVATE gymtrack_widgets)
+
 set_target_properties(GymTrack PROPERTIES
     WIN32_EXECUTABLE TRUE
     OUTPUT_NAME "GymTrack"
 )
 
-if(MSVC)
-    target_compile_options(GymTrack PRIVATE /W4 /permissive-)
-else()
-    target_compile_options(GymTrack PRIVATE -Wall -Wextra)
+foreach(target gymtrack_core gymtrack_widgets GymTrack)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+    endif()
+endforeach()
+
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_subdirectory(tests)
 endif()

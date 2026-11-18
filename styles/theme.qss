@@ -110,7 +110,8 @@ QPushButton#filterChip:checked {
     border-color: #FF243D;
 }
 
-QListWidget#builderList {
+QListWidget#availableList,
+QListWidget#selectedList {
     background-color: #0F0F0F;
     border: 1px solid #303030;
     border-radius: 10px;
@@ -119,12 +120,14 @@ QListWidget#builderList {
     outline: none;
 }
 
-QListWidget#builderList::item {
+QListWidget#availableList::item,
+QListWidget#selectedList::item {
     padding: 8px;
     border-radius: 6px;
 }
 
-QListWidget#builderList::item:selected {
+QListWidget#availableList::item:selected,
+QListWidget#selectedList::item:selected {
     background-color: #E71932;
     color: #FFFFFF;
 }

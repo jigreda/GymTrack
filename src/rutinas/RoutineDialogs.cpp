@@ -153,7 +153,7 @@ void RoutineDialog::buildUi(bool editing)
             &RoutineDialog::rebuildAvailableList);
 
     m_availableList = new QListWidget(availablePanel);
-    m_availableList->setObjectName(QStringLiteral("builderList"));
+    m_availableList->setObjectName(QStringLiteral("availableList"));
     m_availableList->setMinimumHeight(220);
     availableLayout->addWidget(m_availableList, 1);
 
@@ -182,7 +182,7 @@ void RoutineDialog::buildUi(bool editing)
     selectedLayout->addWidget(selectedTitle);
 
     m_selectedList = new QListWidget(selectedPanel);
-    m_selectedList->setObjectName(QStringLiteral("builderList"));
+    m_selectedList->setObjectName(QStringLiteral("selectedList"));
     m_selectedList->setMinimumHeight(180);
     selectedLayout->addWidget(m_selectedList, 1);
 
