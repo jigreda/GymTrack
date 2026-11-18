@@ -27,5 +27,6 @@
         <file alias="icons/chevron-down.svg">icons/chevron-down.svg</file>
 
         <file alias="images/hero-figure.svg">images/hero-figure.svg</file>
+        <file alias="images/logo.png">images/logo.png</file>
     </qresource>
 </RCC>

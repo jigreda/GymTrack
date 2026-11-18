@@ -5,11 +5,57 @@
 
 #include <QButtonGroup>
 #include <QFrame>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
+#include <QRectF>
+#include <QScreen>
 #include <QVBoxLayout>
 
 namespace gymtrack {
+
+namespace {
+
+/* Escala el logo manteniendo la proporción y recorta esquinas redondeadas. */
+QPixmap scaledLogo(const QSize &logicalSize, qreal radius)
+{
+    QPixmap source(QStringLiteral(":/images/logo.png"));
+    if (source.isNull()) {
+        return {};
+    }
+
+    const qreal dpr = QGuiApplication::primaryScreen()
+            ? QGuiApplication::primaryScreen()->devicePixelRatio()
+            : 1.0;
+    const QSize pixelSize = QSize(static_cast<int>(logicalSize.width() * dpr),
+                                  static_cast<int>(logicalSize.height() * dpr));
+
+    QPixmap scaled = source.scaled(pixelSize,
+                                   Qt::KeepAspectRatio,
+                                   Qt::SmoothTransformation);
+    QPixmap result(pixelSize);
+    result.fill(Qt::transparent);
+
+    QPainter painter(&result);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+    QPainterPath clipPath;
+    clipPath.addRoundedRect(QRectF(QPointF(0, 0), pixelSize), radius * dpr, radius * dpr);
+    painter.setClipPath(clipPath);
+    painter.drawPixmap((pixelSize.width() - scaled.width()) / 2,
+                       (pixelSize.height() - scaled.height()) / 2,
+                       scaled);
+    painter.end();
+
+    result.setDevicePixelRatio(dpr);
+    return result;
+}
+
+} // namespace
 
 SidebarWidget::SidebarWidget(QWidget *parent)
     : QFrame(parent)
@@ -32,11 +78,11 @@ void SidebarWidget::buildUi()
 
     auto *logoMark = new QFrame(this);
     logoMark->setObjectName(QStringLiteral("logoMark"));
-    logoMark->setFixedSize(QSize(44, 44));
+    logoMark->setFixedSize(QSize(48, 48));
     auto *logoLayout = new QHBoxLayout(logoMark);
-    logoLayout->setContentsMargins(0, 0, 0, 0);
+    logoLayout->setContentsMargins(3, 3, 3, 3);
     auto *logoIcon = new QLabel(logoMark);
-    logoIcon->setPixmap(theme::icon(QStringLiteral("bolt"), QColor(QStringLiteral("#FFFFFF")), 26).pixmap(QSize(26, 26)));
+    logoIcon->setPixmap(scaledLogo(QSize(42, 42), 11.0));
     logoIcon->setAlignment(Qt::AlignCenter);
     logoLayout->addWidget(logoIcon);
 

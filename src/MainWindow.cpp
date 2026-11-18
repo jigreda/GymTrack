@@ -9,8 +9,10 @@
 
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPixmap>
 #include <QPushButton>
 #include <QSize>
 #include <QVBoxLayout>
@@ -19,8 +21,16 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setWindowTitle(QStringLiteral("GymTrack · PowerPulse Dashboard"));
-    setWindowIcon(gymtrack::theme::icon(QStringLiteral("dumbbell"),
-                                        gymtrack::theme::color::red(), 48));
+
+    QPixmap logoPixmap(QStringLiteral(":/images/logo.png"));
+    if (!logoPixmap.isNull()) {
+        setWindowIcon(QIcon(logoPixmap.scaled(QSize(64, 64),
+                                              Qt::KeepAspectRatio,
+                                              Qt::SmoothTransformation)));
+    } else {
+        setWindowIcon(gymtrack::theme::icon(QStringLiteral("dumbbell"),
+                                            gymtrack::theme::color::red(), 48));
+    }
     setMinimumSize(QSize(1100, 700));
     resize(QSize(1440, 900));
     buildUi();
