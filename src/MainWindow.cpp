@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include "Theme.h"
+#include "core/GymSession.h"
 #include "components/SidebarWidget.h"
 #include "dashboard/DashboardWidget.h"
 #include "ejercicios/EjerciciosWidget.h"
@@ -33,6 +34,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
     setMinimumSize(QSize(1100, 700));
     resize(QSize(1440, 900));
+    m_session = new gymtrack::core::GymSession(this);
     buildUi();
     m_stack->setCurrentIndex(0);
     updateTopBar(0);
@@ -126,8 +128,8 @@ void MainWindow::buildUi()
     m_stack = new QStackedWidget(central);
     m_stack->addWidget(new gymtrack::DashboardWidget(m_stack));
     m_stack->addWidget(new gymtrack::EjerciciosWidget(m_stack));
-    m_stack->addWidget(new gymtrack::RutinasWidget(m_stack));
-    m_stack->addWidget(new gymtrack::ProgresoWidget(m_stack));
+    m_stack->addWidget(new gymtrack::RutinasWidget(m_session, m_stack));
+    m_stack->addWidget(new gymtrack::ProgresoWidget(m_session, m_stack));
 
     rightColumn->addWidget(topBar);
     rightColumn->addWidget(m_stack, 1);

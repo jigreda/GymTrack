@@ -2,6 +2,8 @@
 
 #include "StyledButton.h"
 #include "Theme.h"
+#include "core/ExerciseCatalog.h"
+#include "core/GymSession.h"
 
 #include <QComboBox>
 #include <QDate>
@@ -15,31 +17,47 @@
 
 namespace gymtrack {
 
-WorkoutDialog::WorkoutDialog(QWidget *parent)
+WorkoutDialog::WorkoutDialog(core::GymSession *session, QWidget *parent)
     : QDialog(parent)
+    , m_session(session)
 {
     setObjectName(QStringLiteral("appDialog"));
-    setWindowTitle(QStringLiteral("Registrar entrenamiento · Demo"));
+    setWindowTitle(QStringLiteral("Registrar entrenamiento"));
     setModal(true);
-    resize(QSize(500, 470));
+    resize(QSize(520, 500));
     buildUi();
+    updateExerciseCombo();
+}
+
+QString WorkoutDialog::selectedRoutineId() const
+{
+    return m_routineCombo && m_routineCombo->currentIndex() >= 0
+            ? m_routineCombo->currentData().toString()
+            : QString();
+}
+
+QString WorkoutDialog::selectedExerciseId() const
+{
+    return m_exerciseCombo && m_exerciseCombo->currentIndex() >= 0
+            ? m_exerciseCombo->currentData().toString()
+            : QString();
 }
 
 void WorkoutDialog::buildUi()
 {
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(24, 22, 24, 20);
-    root->setSpacing(18);
+    root->setContentsMargins(24, 20, 24, 20);
+    root->setSpacing(16);
 
     auto *header = new QFrame(this);
     header->setObjectName(QStringLiteral("dialogHeader"));
     auto *headerLayout = new QVBoxLayout(header);
-    headerLayout->setContentsMargins(0, 0, 0, 14);
+    headerLayout->setContentsMargins(0, 0, 0, 10);
     headerLayout->setSpacing(3);
-
     auto *title = new QLabel(QStringLiteral("Registrar entrenamiento"), header);
     title->setObjectName(QStringLiteral("dialogTitle"));
-    auto *subtitle = new QLabel(QStringLiteral("Completa los datos visuales · no se guarda información"), header);
+    auto *subtitle = new QLabel(
+        QStringLiteral("Elige una rutina: solo aparecen sus ejercicios. Sin SQLite."), header);
     subtitle->setObjectName(QStringLiteral("dialogSubtitle"));
     headerLayout->addWidget(title);
     headerLayout->addWidget(subtitle);
@@ -57,14 +75,17 @@ void WorkoutDialog::buildUi()
 
     m_routineCombo = new QComboBox(this);
     m_routineCombo->setObjectName(QStringLiteral("formCombo"));
-    m_routineCombo->addItems({QStringLiteral("Push"), QStringLiteral("Pull"),
-                              QStringLiteral("Legs"), QStringLiteral("Full Body")});
+    if (m_session) {
+        const QVector<core::Routine> &routines = m_session->routines();
+        for (const core::Routine &routine : routines) {
+            m_routineCombo->addItem(routine.name, routine.id);
+        }
+    }
 
     m_exerciseCombo = new QComboBox(this);
     m_exerciseCombo->setObjectName(QStringLiteral("formCombo"));
-    m_exerciseCombo->addItems({QStringLiteral("Press de banca"), QStringLiteral("Dominadas"),
-                               QStringLiteral("Sentadilla"), QStringLiteral("Press militar"),
-                               QStringLiteral("Curl de bíceps")});
+    connect(m_routineCombo, &QComboBox::currentIndexChanged,
+            this, &WorkoutDialog::updateExerciseCombo);
 
     m_setSpin = new QSpinBox(this);
     m_setSpin->setObjectName(QStringLiteral("formSpin"));
@@ -97,11 +118,16 @@ void WorkoutDialog::buildUi()
         {"Peso utilizado", m_weightSpin},
     };
     for (const Field &field : fields) {
-        auto *label = new QLabel(tr(field.label), this);
+        auto *label = new QLabel(QString::fromUtf8(field.label), this);
         label->setObjectName(QStringLiteral("formLabel"));
         form->addRow(label, field.widget);
     }
     root->addLayout(form);
+
+    m_hintLabel = new QLabel(this);
+    m_hintLabel->setObjectName(QStringLiteral("mutedLabel"));
+    m_hintLabel->setWordWrap(true);
+    root->addWidget(m_hintLabel);
     root->addStretch(1);
 
     auto *buttons = new QHBoxLayout();
@@ -125,16 +151,65 @@ void WorkoutDialog::buildUi()
     root->addLayout(buttons);
 
     connect(addSet, &QPushButton::clicked, this, [this]() {
+        if (selectedExerciseId().isEmpty()) {
+            theme::showDemoNotice(this,
+                QStringLiteral("Esta rutina aún no tiene ejercicios. Agrégalos desde Rutinas."));
+            return;
+        }
+        const core::Exercise *exercise = core::ExerciseCatalog::findById(selectedExerciseId());
         theme::showDemoNotice(this,
-                              QStringLiteral("Serie agregada solo visualmente: no se almacena."));
+            QStringLiteral("Serie preparada para %1 de %2. No se almacena: SQLite pendiente.")
+                .arg(exercise ? exercise->name : selectedExerciseId(),
+                     m_routineCombo->currentText()));
     });
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(save, &QPushButton::clicked, this, [this]() {
+        if (selectedExerciseId().isEmpty()) {
+            theme::showDemoNotice(this,
+                QStringLiteral("No hay ejercicios en esta rutina. No se registró nada."));
+            return;
+        }
+        const core::Exercise *exercise = core::ExerciseCatalog::findById(selectedExerciseId());
         theme::showDemoNotice(this,
-                              QStringLiteral("Guardar entrenamiento estará disponible cuando Jaime "
-                                             "integre la lógica de negocio y SQLite."));
+            QStringLiteral("Datos listos: %1 · %2. No se guardan; SQLite pendiente.")
+                .arg(m_routineCombo->currentText(),
+                     exercise ? exercise->name : selectedExerciseId()));
         accept();
     });
+}
+
+void WorkoutDialog::updateExerciseCombo()
+{
+    if (!m_exerciseCombo || !m_routineCombo) {
+        return;
+    }
+    m_exerciseCombo->clear();
+    if (!m_session) {
+        return;
+    }
+
+    const core::Routine *routine = m_session->findRoutine(selectedRoutineId());
+    if (!routine || routine->exercises.isEmpty()) {
+        m_exerciseCombo->setEnabled(false);
+        if (m_hintLabel) {
+            m_hintLabel->setText(QStringLiteral(
+                "Esta rutina no tiene ejercicios seleccionados. No se agregará ninguno automáticamente."));
+        }
+        return;
+    }
+
+    for (const core::RoutineExercise &config : routine->exercises) {
+        const core::Exercise *exercise = core::ExerciseCatalog::findById(config.exerciseId);
+        if (exercise) {
+            m_exerciseCombo->addItem(exercise->name, exercise->id);
+        }
+    }
+    m_exerciseCombo->setEnabled(m_exerciseCombo->count() > 0);
+    if (m_hintLabel) {
+        m_hintLabel->setText(
+            QStringLiteral("Solo los %1 ejercicios de esta rutina están disponibles para registrar.")
+                .arg(m_exerciseCombo->count()));
+    }
 }
 
 } // namespace gymtrack

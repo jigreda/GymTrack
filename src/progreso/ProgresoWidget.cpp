@@ -6,6 +6,8 @@
 #include "StyledButton.h"
 #include "Theme.h"
 #include "WorkoutDialog.h"
+#include "core/ExerciseCatalog.h"
+#include "core/GymSession.h"
 
 #include <QComboBox>
 #include <QDate>
@@ -21,8 +23,9 @@
 
 namespace gymtrack {
 
-ProgresoWidget::ProgresoWidget(QWidget *parent)
+ProgresoWidget::ProgresoWidget(core::GymSession *session, QWidget *parent)
     : QWidget(parent)
+    , m_session(session)
 {
     setObjectName(QStringLiteral("mainBackground"));
 
@@ -92,9 +95,8 @@ QWidget *ProgresoWidget::buildContent()
 
     auto *exerciseFilter = new QComboBox(filterPanel);
     exerciseFilter->setObjectName(QStringLiteral("formCombo"));
-    exerciseFilter->addItems({QStringLiteral("Todos los ejercicios"), QStringLiteral("Press de banca"),
-                              QStringLiteral("Sentadilla"), QStringLiteral("Dominadas"),
-                              QStringLiteral("Peso muerto")});
+    exerciseFilter->addItem(QStringLiteral("Todos los ejercicios"));
+    exerciseFilter->addItems(core::ExerciseCatalog::names());
 
     auto *applyButton = new StyledButton(QStringLiteral("Aplicar filtros"),
                                          QStringLiteral("filter"), QStringLiteral("ghostButton"),
@@ -223,7 +225,7 @@ QWidget *ProgresoWidget::buildContent()
 
 void ProgresoWidget::openWorkoutDialog()
 {
-    WorkoutDialog dialog(this);
+    WorkoutDialog dialog(m_session, this);
     dialog.exec();
 }
 

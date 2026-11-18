@@ -9,6 +9,9 @@ class QLabel;
 class QLineEdit;
 
 namespace gymtrack {
+namespace core {
+class GymSession;
+}
 class SidebarWidget;
 class DashboardWidget;
 class EjerciciosWidget;
@@ -30,6 +33,7 @@ private slots:
 private:
     void buildUi();
 
+    gymtrack::core::GymSession *m_session = nullptr;
     gymtrack::SidebarWidget *m_sidebar = nullptr;
     QStackedWidget *m_stack = nullptr;
     QLabel *m_screenTitle = nullptr;

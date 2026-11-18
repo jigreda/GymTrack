@@ -110,6 +110,25 @@ QPushButton#filterChip:checked {
     border-color: #FF243D;
 }
 
+QListWidget#builderList {
+    background-color: #0F0F0F;
+    border: 1px solid #303030;
+    border-radius: 10px;
+    padding: 6px;
+    color: #F5F5F7;
+    outline: none;
+}
+
+QListWidget#builderList::item {
+    padding: 8px;
+    border-radius: 6px;
+}
+
+QListWidget#builderList::item:selected {
+    background-color: #E71932;
+    color: #FFFFFF;
+}
+
 QFrame#sidebarFooterCard {
     background-color: transparent;
     border: 0;
