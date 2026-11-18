@@ -24,6 +24,7 @@ private:
 
     QLineEdit *m_nameEdit = nullptr;
     QComboBox *m_groupCombo = nullptr;
+    QComboBox *m_categoryCombo = nullptr;
     QPlainTextEdit *m_descriptionEdit = nullptr;
 };
 
