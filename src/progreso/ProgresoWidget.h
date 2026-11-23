@@ -3,6 +3,9 @@
 #include <QWidget>
 
 namespace gymtrack {
+namespace core {
+class GymSession;
+}
 
 /* Pantalla 4: seguimiento visual de entrenamientos (módulo de Jaime). */
 class ProgresoWidget : public QWidget
@@ -10,7 +13,7 @@ class ProgresoWidget : public QWidget
     Q_OBJECT
 
 public:
-    explicit ProgresoWidget(QWidget *parent = nullptr);
+    explicit ProgresoWidget(core::GymSession *session, QWidget *parent = nullptr);
 
 private slots:
     void openWorkoutDialog();
@@ -18,6 +21,8 @@ private slots:
 
 private:
     QWidget *buildContent();
+
+    core::GymSession *m_session = nullptr;
 };
 
 } // namespace gymtrack

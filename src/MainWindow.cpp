@@ -1,12 +1,16 @@
 #include "MainWindow.h"
 
 #include "Theme.h"
+#include "core/GymSession.h"
+#include "core/TutorialPreferences.h"
 #include "components/SidebarWidget.h"
 #include "dashboard/DashboardWidget.h"
 #include "ejercicios/EjerciciosWidget.h"
 #include "progreso/ProgresoWidget.h"
 #include "rutinas/RutinasWidget.h"
+#include "tutorial/WelcomeTutorialDialog.h"
 
+#include <QDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -14,7 +18,9 @@
 #include <QLineEdit>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSettings>
 #include <QSize>
+#include <QTimer>
 #include <QVBoxLayout>
 
 MainWindow::MainWindow(QWidget *parent)
@@ -33,9 +39,15 @@ MainWindow::MainWindow(QWidget *parent)
     }
     setMinimumSize(QSize(1100, 700));
     resize(QSize(1440, 900));
+    m_session = new gymtrack::core::GymSession(this);
     buildUi();
     m_stack->setCurrentIndex(0);
     updateTopBar(0);
+
+    QSettings settings;
+    if (!gymtrack::tutorial::isCompleted(settings)) {
+        QTimer::singleShot(0, this, &MainWindow::showFirstRunTutorial);
+    }
 }
 
 void MainWindow::buildUi()
@@ -126,14 +138,15 @@ void MainWindow::buildUi()
     m_stack = new QStackedWidget(central);
     m_stack->addWidget(new gymtrack::DashboardWidget(m_stack));
     m_stack->addWidget(new gymtrack::EjerciciosWidget(m_stack));
-    m_stack->addWidget(new gymtrack::RutinasWidget(m_stack));
-    m_stack->addWidget(new gymtrack::ProgresoWidget(m_stack));
+    m_stack->addWidget(new gymtrack::RutinasWidget(m_session, m_stack));
+    m_stack->addWidget(new gymtrack::ProgresoWidget(m_session, m_stack));
 
     rightColumn->addWidget(topBar);
     rightColumn->addWidget(m_stack, 1);
     root->addLayout(rightColumn, 1);
 
     connect(m_sidebar, &gymtrack::SidebarWidget::screenRequested, this, &MainWindow::showScreen);
+    connect(m_sidebar, &gymtrack::SidebarWidget::tutorialRequested, this, &MainWindow::openTutorial);
     connect(m_stack, &QStackedWidget::currentChanged, this, &MainWindow::updateTopBar);
     connect(m_stack, &QStackedWidget::currentChanged,
             m_sidebar, &gymtrack::SidebarWidget::setActiveIndex);
@@ -144,6 +157,23 @@ void MainWindow::showScreen(int index)
     if (index >= 0 && index < m_stack->count()) {
         m_stack->setCurrentIndex(index);
     }
+}
+
+void MainWindow::showFirstRunTutorial()
+{
+    QSettings settings;
+    if (gymtrack::tutorial::isCompleted(settings)) {
+        return;
+    }
+    gymtrack::WelcomeTutorialDialog dialog(this);
+    dialog.exec();
+    gymtrack::tutorial::markCompleted(settings, true);
+}
+
+void MainWindow::openTutorial()
+{
+    gymtrack::WelcomeTutorialDialog dialog(this);
+    dialog.exec();
 }
 
 void MainWindow::updateTopBar(int index)

@@ -2,6 +2,7 @@
 
 #include "StyledButton.h"
 #include "Theme.h"
+#include "core/TrainingTypes.h"
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -19,7 +20,7 @@ ExerciseDialog::ExerciseDialog(QWidget *parent)
     setObjectName(QStringLiteral("appDialog"));
     setWindowTitle(QStringLiteral("Nuevo ejercicio · Demo"));
     setModal(true);
-    resize(QSize(480, 380));
+    resize(QSize(480, 430));
     buildUi();
 }
 
@@ -54,10 +55,15 @@ void ExerciseDialog::buildUi()
 
     m_groupCombo = new QComboBox(this);
     m_groupCombo->setObjectName(QStringLiteral("formCombo"));
-    m_groupCombo->addItems({QStringLiteral("Pecho"), QStringLiteral("Espalda"),
-                            QStringLiteral("Piernas"), QStringLiteral("Hombros"),
-                            QStringLiteral("Bíceps"), QStringLiteral("Tríceps"),
-                            QStringLiteral("Abdomen")});
+    m_groupCombo->addItems(core::muscleGroupLabels().mid(1));
+
+    m_categoryCombo = new QComboBox(this);
+    m_categoryCombo->setObjectName(QStringLiteral("formCombo"));
+    for (core::TrainingCategory category : {core::TrainingCategory::Push,
+                                            core::TrainingCategory::Pull,
+                                            core::TrainingCategory::Legs}) {
+        m_categoryCombo->addItem(core::categoryLabel(category));
+    }
 
     m_descriptionEdit = new QPlainTextEdit(this);
     m_descriptionEdit->setObjectName(QStringLiteral("formText"));
@@ -68,11 +74,14 @@ void ExerciseDialog::buildUi()
     nameLabel->setObjectName(QStringLiteral("formLabel"));
     auto *groupLabel = new QLabel(QStringLiteral("Grupo muscular"), this);
     groupLabel->setObjectName(QStringLiteral("formLabel"));
+    auto *categoryLabel = new QLabel(QStringLiteral("Categoría PPL"), this);
+    categoryLabel->setObjectName(QStringLiteral("formLabel"));
     auto *descriptionLabel = new QLabel(QStringLiteral("Descripción"), this);
     descriptionLabel->setObjectName(QStringLiteral("formLabel"));
 
     form->addRow(nameLabel, m_nameEdit);
     form->addRow(groupLabel, m_groupCombo);
+    form->addRow(categoryLabel, m_categoryCombo);
     form->addRow(descriptionLabel, m_descriptionEdit);
     root->addLayout(form);
 
