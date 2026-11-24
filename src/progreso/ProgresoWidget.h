@@ -41,6 +41,7 @@ private slots:
 private:
     QWidget *buildContent();
     core::FiltrosProgreso filtrosActuales() const;
+    void actualizarEstadoSqlite();
     void reloadHistory();
     void reloadStats();
     void reloadEvolution();
@@ -61,6 +62,7 @@ private:
     StatCard *m_lastCard = nullptr;
     QLabel *m_volumeLabel = nullptr;
     QLabel *m_recordsLabel = nullptr;
+    QLabel *m_statusLabel = nullptr;
 };
 
 } // namespace gymtrack

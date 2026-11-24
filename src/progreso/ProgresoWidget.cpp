@@ -147,6 +147,11 @@ QWidget *ProgresoWidget::buildContent()
     filterLayout->addWidget(clearButton);
     layout->addWidget(filterPanel);
 
+    m_statusLabel = new QLabel(content);
+    m_statusLabel->setObjectName(QStringLiteral("mutedLabel"));
+    m_statusLabel->setWordWrap(true);
+    layout->addWidget(m_statusLabel);
+
     // --- Historial real ---
     auto *historyPanel = new QFrame(content);
     historyPanel->setObjectName(QStringLiteral("panel"));
@@ -359,11 +364,31 @@ void ProgresoWidget::clearFilters()
     reloadAll();
 }
 
+void ProgresoWidget::actualizarEstadoSqlite()
+{
+    if (!m_statusLabel) {
+        return;
+    }
+    const QString error = m_manager->lastError();
+    if (!m_manager->isReady()) {
+        m_statusLabel->setText(QStringLiteral(
+            "SQLite no disponible: la base de datos no está abierta. "
+            "Los datos no se guardarán hasta corregir el problema."));
+    } else if (!error.isEmpty()) {
+        m_statusLabel->setText(QStringLiteral("Error SQLite: %1").arg(error));
+    } else {
+        m_statusLabel->setText(QStringLiteral(
+            "SQLite conectado · los filtros se aplican a historial, evolución, "
+            "gráfico, récords y tarjetas."));
+    }
+}
+
 void ProgresoWidget::reloadAll()
 {
     reloadStats();
     reloadHistory();
     reloadEvolution();
+    actualizarEstadoSqlite();
 }
 
 void ProgresoWidget::reloadHistory()
