@@ -36,6 +36,7 @@ private slots:
     void showWorkoutDetails(int id);
     void editWorkout(int id);
     void removeWorkout(int id);
+    void exportarHistorial();
 
 private:
     QWidget *buildContent();

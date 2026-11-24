@@ -15,6 +15,7 @@
 #include <QComboBox>
 #include <QDate>
 #include <QDateEdit>
+#include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -163,6 +164,13 @@ QWidget *ProgresoWidget::buildContent()
     historyHint->setObjectName(QStringLiteral("mutedLabel"));
     historyHeader->addWidget(historyHint);
 
+    auto *exportar = new StyledButton(QStringLiteral("Exportar historial"),
+                                      QStringLiteral("save"),
+                                      QStringLiteral("ghostButton"), historyPanel, 16);
+    exportar->setMinimumHeight(32);
+    connect(exportar, &QPushButton::clicked, this, &ProgresoWidget::exportarHistorial);
+    historyHeader->addWidget(exportar);
+
     m_historyTable = new QTableWidget(historyPanel);
     theme::configureTable(m_historyTable,
                           {QStringLiteral("Fecha"), QStringLiteral("Rutina"),
@@ -247,6 +255,46 @@ void ProgresoWidget::removeWorkout(int id)
         QMessageBox::warning(this, QStringLiteral("GymTrack"),
                              error.isEmpty() ? m_manager->lastError() : error);
     }
+}
+
+void ProgresoWidget::exportarHistorial()
+{
+    const QString sugerencia = QStringLiteral("gymtrack-historial-%1.csv")
+            .arg(QDate::currentDate().toString(Qt::ISODate));
+    const QString ruta = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Exportar historial"), sugerencia,
+        QStringLiteral("Archivos CSV (*.csv)"));
+    if (ruta.isEmpty()) {
+        return;
+    }
+
+    QString error;
+    if (!m_manager->exportarHistorialCsv(ruta, m_filtros, &error)) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                             error.isEmpty() ? m_manager->lastError() : error);
+        return;
+    }
+
+    QString alcance;
+    if (m_filtros.desde.isValid() && m_filtros.hasta.isValid()) {
+        alcance = QStringLiteral("del %1 al %2")
+                .arg(m_filtros.desde.toString(QStringLiteral("dd/MM/yyyy")),
+                     m_filtros.hasta.toString(QStringLiteral("dd/MM/yyyy")));
+    }
+    if (!m_filtros.ejercicioId.isEmpty()) {
+        const int indice = m_exerciseFilter->findData(m_filtros.ejercicioId);
+        const QString nombre = indice >= 0
+                ? m_exerciseFilter->itemText(indice)
+                : m_filtros.ejercicioId;
+        alcance += QStringLiteral(" · ejercicio %1").arg(nombre);
+    }
+    if (alcance.isEmpty()) {
+        alcance = QStringLiteral("todos los registros");
+    }
+
+    QMessageBox::information(
+        this, QStringLiteral("GymTrack"),
+        QStringLiteral("Historial exportado correctamente.\nAlcance: %1").arg(alcance));
 }
 
 void ProgresoWidget::showWorkoutDetails(int id)
