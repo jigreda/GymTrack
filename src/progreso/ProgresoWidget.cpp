@@ -225,7 +225,7 @@ QWidget *ProgresoWidget::buildContent()
 
 void ProgresoWidget::openWorkoutDialog()
 {
-    WorkoutDialog dialog(m_session, this);
+    WorkoutDialog dialog(m_session, nullptr, this);
     dialog.exec();
 }
 

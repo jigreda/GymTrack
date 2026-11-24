@@ -29,6 +29,7 @@ public:
     bool eliminar(int id, QString *error = nullptr);
 
     QVector<Entrenamiento> entrenamientos(const FiltrosProgreso &filtros = {}) const;
+    Entrenamiento buscarPorId(int id) const;
     QVector<Entrenamiento> buscarPorFecha(const QDate &fecha) const;
     QVector<Entrenamiento> filtrarPorEjercicio(const QString &ejercicioId) const;
     QVector<SerieRealizada> series(int entrenamientoId) const;

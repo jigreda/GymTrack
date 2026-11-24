@@ -93,6 +93,16 @@ QVector<Entrenamiento> GestorProgreso::entrenamientos(const FiltrosProgreso &fil
     return m_repository.listar(filtros);
 }
 
+Entrenamiento GestorProgreso::buscarPorId(int id) const
+{
+    for (const Entrenamiento &entrenamiento : entrenamientos()) {
+        if (entrenamiento.id() == id) {
+            return entrenamiento;
+        }
+    }
+    return Entrenamiento();
+}
+
 QVector<Entrenamiento> GestorProgreso::buscarPorFecha(const QDate &fecha) const
 {
     FiltrosProgreso filtros;

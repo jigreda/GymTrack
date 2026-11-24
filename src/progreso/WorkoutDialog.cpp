@@ -3,8 +3,10 @@
 #include "StyledButton.h"
 #include "Theme.h"
 #include "core/ExerciseCatalog.h"
+#include "core/GestorProgreso.h"
 #include "core/GymSession.h"
 
+#include <QAbstractItemView>
 #include <QComboBox>
 #include <QDate>
 #include <QDateEdit>
@@ -12,20 +14,57 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QSpinBox>
+#include <QTableWidget>
+#include <QTableWidgetItem>
 #include <QVBoxLayout>
 
 namespace gymtrack {
 
-WorkoutDialog::WorkoutDialog(core::GymSession *session, QWidget *parent)
+namespace {
+int siguienteNumero(const QVector<core::SerieRealizada> &series, const QString &ejercicioId)
+{
+    int maximo = 0;
+    for (const core::SerieRealizada &serie : series) {
+        if (serie.ejercicioId() == ejercicioId) {
+            maximo = qMax(maximo, serie.numeroSerie());
+        }
+    }
+    return maximo + 1;
+}
+} // namespace
+
+WorkoutDialog::WorkoutDialog(core::GymSession *session,
+                             core::GestorProgreso *manager,
+                             QWidget *parent)
     : QDialog(parent)
     , m_session(session)
+    , m_manager(manager)
 {
     setObjectName(QStringLiteral("appDialog"));
     setWindowTitle(QStringLiteral("Registrar entrenamiento"));
     setModal(true);
-    resize(QSize(520, 500));
+    resize(QSize(680, 620));
     buildUi();
+    updateExerciseCombo();
+}
+
+WorkoutDialog::WorkoutDialog(core::GymSession *session,
+                             core::GestorProgreso *manager,
+                             int entrenamientoId,
+                             QWidget *parent)
+    : QDialog(parent)
+    , m_session(session)
+    , m_manager(manager)
+    , m_editedId(entrenamientoId)
+{
+    setObjectName(QStringLiteral("appDialog"));
+    setModal(true);
+    resize(QSize(680, 620));
+    buildUi();
+    loadForEdit(entrenamientoId);
     updateExerciseCombo();
 }
 
@@ -47,25 +86,27 @@ void WorkoutDialog::buildUi()
 {
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(24, 20, 24, 20);
-    root->setSpacing(16);
+    root->setSpacing(14);
 
     auto *header = new QFrame(this);
     header->setObjectName(QStringLiteral("dialogHeader"));
     auto *headerLayout = new QVBoxLayout(header);
-    headerLayout->setContentsMargins(0, 0, 0, 10);
+    headerLayout->setContentsMargins(0, 0, 0, 8);
     headerLayout->setSpacing(3);
     auto *title = new QLabel(QStringLiteral("Registrar entrenamiento"), header);
     title->setObjectName(QStringLiteral("dialogTitle"));
     auto *subtitle = new QLabel(
-        QStringLiteral("Elige una rutina: solo aparecen sus ejercicios. Sin SQLite."), header);
+        QStringLiteral("Elige una rutina: solo aparecen sus ejercicios. Guarda las series reales en SQLite."),
+        header);
     subtitle->setObjectName(QStringLiteral("dialogSubtitle"));
+    subtitle->setWordWrap(true);
     headerLayout->addWidget(title);
     headerLayout->addWidget(subtitle);
     root->addWidget(header);
 
     auto *form = new QFormLayout();
     form->setHorizontalSpacing(14);
-    form->setVerticalSpacing(11);
+    form->setVerticalSpacing(9);
 
     m_dateEdit = new QDateEdit(this);
     m_dateEdit->setObjectName(QStringLiteral("formDate"));
@@ -76,33 +117,30 @@ void WorkoutDialog::buildUi()
     m_routineCombo = new QComboBox(this);
     m_routineCombo->setObjectName(QStringLiteral("formCombo"));
     if (m_session) {
-        const QVector<core::Routine> &routines = m_session->routines();
-        for (const core::Routine &routine : routines) {
+        for (const core::Routine &routine : m_session->routines()) {
             m_routineCombo->addItem(routine.name, routine.id);
         }
     }
 
     m_exerciseCombo = new QComboBox(this);
     m_exerciseCombo->setObjectName(QStringLiteral("formCombo"));
-    connect(m_routineCombo, &QComboBox::currentIndexChanged,
-            this, &WorkoutDialog::updateExerciseCombo);
 
-    m_setSpin = new QSpinBox(this);
-    m_setSpin->setObjectName(QStringLiteral("formSpin"));
-    m_setSpin->setRange(1, 20);
-    m_setSpin->setValue(3);
+    m_numeroSerieSpin = new QSpinBox(this);
+    m_numeroSerieSpin->setObjectName(QStringLiteral("formSpin"));
+    m_numeroSerieSpin->setRange(1, 50);
+    m_numeroSerieSpin->setValue(1);
 
     m_repsSpin = new QSpinBox(this);
     m_repsSpin->setObjectName(QStringLiteral("formSpin"));
-    m_repsSpin->setRange(1, 100);
+    m_repsSpin->setRange(1, 200);
     m_repsSpin->setValue(10);
 
     m_weightSpin = new QDoubleSpinBox(this);
     m_weightSpin->setObjectName(QStringLiteral("formSpin"));
-    m_weightSpin->setRange(0.0, 500.0);
+    m_weightSpin->setRange(0.0, 1000.0);
     m_weightSpin->setSingleStep(2.5);
     m_weightSpin->setDecimals(1);
-    m_weightSpin->setValue(60.0);
+    m_weightSpin->setValue(0.0);
     m_weightSpin->setSuffix(QStringLiteral(" kg"));
 
     struct Field {
@@ -113,9 +151,9 @@ void WorkoutDialog::buildUi()
         {"Fecha", m_dateEdit},
         {"Rutina", m_routineCombo},
         {"Ejercicio", m_exerciseCombo},
-        {"Número de serie", m_setSpin},
+        {"Número de serie", m_numeroSerieSpin},
         {"Repeticiones realizadas", m_repsSpin},
-        {"Peso utilizado", m_weightSpin},
+        {"Peso real levantado", m_weightSpin},
     };
     for (const Field &field : fields) {
         auto *label = new QLabel(QString::fromUtf8(field.label), this);
@@ -128,54 +166,82 @@ void WorkoutDialog::buildUi()
     m_hintLabel->setObjectName(QStringLiteral("mutedLabel"));
     m_hintLabel->setWordWrap(true);
     root->addWidget(m_hintLabel);
-    root->addStretch(1);
+
+    auto *seriesTitle = new QLabel(QStringLiteral("Series registradas"), this);
+    seriesTitle->setObjectName(QStringLiteral("panelTitle"));
+    root->addWidget(seriesTitle);
+
+    m_seriesTable = new QTableWidget(this);
+    theme::configureTable(m_seriesTable,
+                          {QStringLiteral("Ejercicio"), QStringLiteral("Serie"),
+                           QStringLiteral("Repeticiones"), QStringLiteral("Peso real"),
+                           QStringLiteral("Quitar")},
+                          34);
+    m_seriesTable->setObjectName(QStringLiteral("seriesTable"));
+    m_seriesTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_seriesTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_seriesTable->setMinimumHeight(150);
+    connect(m_seriesTable, &QTableWidget::cellClicked,
+            this, &WorkoutDialog::onSerieCellClicked);
+    root->addWidget(m_seriesTable);
 
     auto *buttons = new QHBoxLayout();
     buttons->setSpacing(10);
-    auto *addSet = new StyledButton(QStringLiteral("Agregar serie"),
-                                    QStringLiteral("plus"), QStringLiteral("ghostButton"),
-                                    this, 16);
+    m_addSerieButton = new StyledButton(QStringLiteral("Agregar serie"),
+                                        QStringLiteral("plus"),
+                                        QStringLiteral("ghostButton"), this, 16);
     auto *cancel = new StyledButton(QStringLiteral("Cancelar"),
-                                    QStringLiteral("close"), QStringLiteral("ghostButton"),
-                                    this, 16);
-    auto *save = new StyledButton(QStringLiteral("Guardar entrenamiento"),
-                                  QStringLiteral("save"), QStringLiteral("primaryButton"),
-                                  this, 16);
-    addSet->setMinimumHeight(38);
+                                    QStringLiteral("close"),
+                                    QStringLiteral("ghostButton"), this, 16);
+    m_saveButton = new StyledButton(QStringLiteral("Guardar entrenamiento"),
+                                    QStringLiteral("save"),
+                                    QStringLiteral("primaryButton"), this, 16);
+    m_addSerieButton->setMinimumHeight(38);
     cancel->setMinimumHeight(38);
-    save->setMinimumHeight(38);
-    buttons->addWidget(addSet);
+    m_saveButton->setMinimumHeight(38);
+    buttons->addWidget(m_addSerieButton);
     buttons->addStretch(1);
     buttons->addWidget(cancel);
-    buttons->addWidget(save);
+    buttons->addWidget(m_saveButton);
     root->addLayout(buttons);
 
-    connect(addSet, &QPushButton::clicked, this, [this]() {
-        if (selectedExerciseId().isEmpty()) {
-            theme::showDemoNotice(this,
-                QStringLiteral("Esta rutina aún no tiene ejercicios. Agrégalos desde Rutinas."));
-            return;
-        }
-        const core::Exercise *exercise = core::ExerciseCatalog::findById(selectedExerciseId());
-        theme::showDemoNotice(this,
-            QStringLiteral("Serie preparada para %1 de %2. No se almacena: SQLite pendiente.")
-                .arg(exercise ? exercise->name : selectedExerciseId(),
-                     m_routineCombo->currentText()));
-    });
+    connect(m_routineCombo, &QComboBox::currentIndexChanged,
+            this, &WorkoutDialog::updateExerciseCombo);
+    connect(m_addSerieButton, &QPushButton::clicked,
+            this, &WorkoutDialog::addOrUpdateSerie);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-    connect(save, &QPushButton::clicked, this, [this]() {
-        if (selectedExerciseId().isEmpty()) {
-            theme::showDemoNotice(this,
-                QStringLiteral("No hay ejercicios en esta rutina. No se registró nada."));
-            return;
-        }
-        const core::Exercise *exercise = core::ExerciseCatalog::findById(selectedExerciseId());
-        theme::showDemoNotice(this,
-            QStringLiteral("Datos listos: %1 · %2. No se guardan; SQLite pendiente.")
-                .arg(m_routineCombo->currentText(),
-                     exercise ? exercise->name : selectedExerciseId()));
-        accept();
-    });
+    connect(m_saveButton, &QPushButton::clicked, this, &WorkoutDialog::saveWorkout);
+
+    rebuildSeriesTable();
+}
+
+void WorkoutDialog::loadForEdit(int id)
+{
+    if (!m_manager || id <= 0) {
+        return;
+    }
+    const core::Entrenamiento entrenamiento = m_manager->buscarPorId(id);
+    if (entrenamiento.id() <= 0) {
+        return;
+    }
+
+    setWindowTitle(QStringLiteral("Editar entrenamiento"));
+    m_dateEdit->setDate(entrenamiento.fecha());
+    m_series = entrenamiento.series();
+    for (const core::SerieRealizada &serie : m_series) {
+        m_historicalExerciseIds.insert(serie.ejercicioId());
+    }
+
+    const int routineIndex = m_routineCombo->findData(entrenamiento.rutinaId());
+    if (routineIndex >= 0) {
+        m_routineCombo->setCurrentIndex(routineIndex);
+    } else {
+        m_routineCombo->addItem(entrenamiento.rutinaNombre(), entrenamiento.rutinaId());
+        m_routineCombo->setCurrentIndex(m_routineCombo->count() - 1);
+    }
+    if (m_saveButton) {
+        m_saveButton->setText(QStringLiteral("Guardar cambios"));
+    }
 }
 
 void WorkoutDialog::updateExerciseCombo()
@@ -183,33 +249,228 @@ void WorkoutDialog::updateExerciseCombo()
     if (!m_exerciseCombo || !m_routineCombo) {
         return;
     }
+
+    const QString current = selectedExerciseId();
     m_exerciseCombo->clear();
-    if (!m_session) {
-        return;
+
+    QSet<QString> agregados;
+    auto addExercise = [this, &agregados](const QString &id, const QString &nombre) {
+        if (id.isEmpty() || agregados.contains(id)) {
+            return;
+        }
+        agregados.insert(id);
+        m_exerciseCombo->addItem(nombre.isEmpty() ? id : nombre, id);
+    };
+
+    const core::Routine *routine = m_session ? m_session->findRoutine(selectedRoutineId())
+                                             : nullptr;
+    if (routine) {
+        for (const core::RoutineExercise &config : routine->exercises) {
+            const core::Exercise *exercise = core::ExerciseCatalog::findById(config.exerciseId);
+            addExercise(config.exerciseId, exercise ? exercise->name : config.exerciseId);
+        }
     }
 
-    const core::Routine *routine = m_session->findRoutine(selectedRoutineId());
-    if (!routine || routine->exercises.isEmpty()) {
-        m_exerciseCombo->setEnabled(false);
-        if (m_hintLabel) {
+    // En edición se conservan ejercicios históricos aunque la rutina haya cambiado.
+    for (const core::SerieRealizada &serie : m_series) {
+        addExercise(serie.ejercicioId(), serie.ejercicioNombre());
+    }
+
+    const int previous = current.isEmpty() ? -1 : m_exerciseCombo->findData(current);
+    m_exerciseCombo->setCurrentIndex(previous >= 0 ? previous : 0);
+    m_exerciseCombo->setEnabled(m_exerciseCombo->count() > 0);
+
+    if (m_hintLabel) {
+        if (m_exerciseCombo->count() == 0) {
             m_hintLabel->setText(QStringLiteral(
                 "Esta rutina no tiene ejercicios seleccionados. No se agregará ninguno automáticamente."));
+        } else {
+            m_hintLabel->setText(
+                QStringLiteral("Solo los %1 ejercicios de la rutina están disponibles. "
+                               "El peso es el levantado en cada serie, no el objetivo de la rutina.")
+                    .arg(m_exerciseCombo->count()));
         }
+    }
+    clearSerieInputs();
+}
+
+void WorkoutDialog::rebuildSeriesTable()
+{
+    if (!m_seriesTable) {
+        return;
+    }
+    m_seriesTable->setRowCount(m_series.size());
+    for (int row = 0; row < m_series.size(); ++row) {
+        const core::SerieRealizada &serie = m_series.at(row);
+        m_seriesTable->setItem(row, 0, new QTableWidgetItem(serie.ejercicioNombre()));
+        m_seriesTable->setItem(row, 1, new QTableWidgetItem(QString::number(serie.numeroSerie())));
+        m_seriesTable->setItem(row, 2,
+                               new QTableWidgetItem(QString::number(serie.repeticiones())));
+        m_seriesTable->setItem(row, 3,
+                               new QTableWidgetItem(QStringLiteral("%1 kg")
+                                                        .arg(serie.pesoKg(), 0, 'f', 1)));
+        QPushButton *remove = theme::actionButton(QStringLiteral("trash"),
+                                                   QStringLiteral("Quitar serie"),
+                                                   m_seriesTable);
+        connect(remove, &QPushButton::clicked, this, [this, row]() {
+            removeSerieInRow(row);
+        });
+        m_seriesTable->setCellWidget(row, 4, remove);
+    }
+}
+
+void WorkoutDialog::removeSerieInRow(int row)
+{
+    if (row < 0 || row >= m_series.size()) {
+        return;
+    }
+    m_series.removeAt(row);
+    m_selectedSerieRow = -1;
+    if (m_addSerieButton) {
+        m_addSerieButton->setText(QStringLiteral("Agregar serie"));
+    }
+    rebuildSeriesTable();
+    clearSerieInputs();
+}
+
+void WorkoutDialog::onSerieCellClicked(int row, int column)
+{
+    if (column == 4 || row < 0 || row >= m_series.size()) {
+        return;
+    }
+    m_selectedSerieRow = row;
+    const core::SerieRealizada &serie = m_series.at(row);
+    const int exerciseIndex = m_exerciseCombo->findData(serie.ejercicioId());
+    if (exerciseIndex >= 0) {
+        m_exerciseCombo->setCurrentIndex(exerciseIndex);
+    }
+    m_numeroSerieSpin->setValue(serie.numeroSerie());
+    m_repsSpin->setValue(serie.repeticiones());
+    m_weightSpin->setValue(serie.pesoKg());
+    if (m_addSerieButton) {
+        m_addSerieButton->setText(QStringLiteral("Actualizar serie"));
+    }
+}
+
+void WorkoutDialog::clearSerieInputs()
+{
+    m_selectedSerieRow = -1;
+    if (m_addSerieButton) {
+        m_addSerieButton->setText(QStringLiteral("Agregar serie"));
+    }
+    if (m_numeroSerieSpin) {
+        m_numeroSerieSpin->setValue(siguienteNumero(m_series, selectedExerciseId()));
+    }
+}
+
+void WorkoutDialog::addOrUpdateSerie()
+{
+    const QString exerciseId = selectedExerciseId();
+    if (exerciseId.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("GymTrack"),
+                                 QStringLiteral("Esta rutina aún no tiene ejercicios. "
+                                                "Agregalos desde la pantalla Rutinas."));
         return;
     }
 
-    for (const core::RoutineExercise &config : routine->exercises) {
-        const core::Exercise *exercise = core::ExerciseCatalog::findById(config.exerciseId);
-        if (exercise) {
-            m_exerciseCombo->addItem(exercise->name, exercise->id);
+    const QString exerciseName = m_exerciseCombo->currentText();
+    core::SerieRealizada serie(m_editedId, exerciseId, exerciseName,
+                               m_numeroSerieSpin->value(), m_repsSpin->value(),
+                               m_weightSpin->value());
+
+    for (int i = 0; i < m_series.size(); ++i) {
+        if (i == m_selectedSerieRow) {
+            continue;
+        }
+        const core::SerieRealizada &otra = m_series.at(i);
+        if (otra.ejercicioId() == exerciseId
+            && otra.numeroSerie() == serie.numeroSerie()) {
+            QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                                 QStringLiteral("Ese número de serie ya existe para este ejercicio."));
+            return;
         }
     }
-    m_exerciseCombo->setEnabled(m_exerciseCombo->count() > 0);
-    if (m_hintLabel) {
-        m_hintLabel->setText(
-            QStringLiteral("Solo los %1 ejercicios de esta rutina están disponibles para registrar.")
-                .arg(m_exerciseCombo->count()));
+
+    if (m_selectedSerieRow >= 0) {
+        serie.setId(m_series.at(m_selectedSerieRow).id());
+        m_series[m_selectedSerieRow] = serie;
+    } else {
+        m_series.append(serie);
     }
+
+    m_repsSpin->setValue(10);
+    m_weightSpin->setValue(0.0);
+    rebuildSeriesTable();
+    clearSerieInputs();
+}
+
+void WorkoutDialog::saveWorkout()
+{
+    if (m_saving) {
+        return;
+    }
+    if (m_series.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                             QStringLiteral("No se puede guardar un entrenamiento sin series."));
+        return;
+    }
+
+    const QString routineId = selectedRoutineId();
+    const QString routineName = m_routineCombo->currentText();
+    if (routineId.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                             QStringLiteral("Selecciona una rutina existente."));
+        return;
+    }
+
+    QSet<QString> permitidos = m_historicalExerciseIds;
+    const core::Routine *routine = m_session ? m_session->findRoutine(routineId) : nullptr;
+    if (routine) {
+        for (const core::RoutineExercise &config : routine->exercises) {
+            permitidos.insert(config.exerciseId);
+        }
+    }
+    for (const core::SerieRealizada &serie : m_series) {
+        if (!permitidos.contains(serie.ejercicioId())) {
+            QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                                 QStringLiteral("Hay series de ejercicios que no pertenecen "
+                                                "a la rutina seleccionada."));
+            return;
+        }
+    }
+
+    core::Entrenamiento entrenamiento(m_editedId, routineId, routineName, m_dateEdit->date());
+    entrenamiento.setSeries(m_series);
+    QString error;
+    if (!entrenamiento.isValid(&error)) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"), error);
+        return;
+    }
+    if (!m_manager) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                             QStringLiteral("El gestor de progreso no está disponible."));
+        return;
+    }
+
+    m_saving = true;
+    m_saveButton->setEnabled(false);
+    const bool guardado = m_editedId > 0
+            ? m_manager->actualizar(entrenamiento, &error)
+            : m_manager->registrar(entrenamiento, &error);
+    m_saving = false;
+    if (m_saveButton) {
+        m_saveButton->setEnabled(true);
+    }
+
+    if (!guardado) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                             error.isEmpty() ? m_manager->lastError() : error);
+        return;
+    }
+
+    QMessageBox::information(this, QStringLiteral("GymTrack"),
+                             QStringLiteral("Entrenamiento guardado correctamente."));
+    accept();
 }
 
 } // namespace gymtrack
