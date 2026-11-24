@@ -131,6 +131,16 @@ bool DatabaseManager::initializeSchema(QString *error)
                         .arg(query.lastError().text()), error);
     }
 
+    if (!db.transaction()) {
+        return fail(QStringLiteral("No se pudo iniciar la transacción del esquema: %1")
+                        .arg(db.lastError().text()), error);
+    }
+
+    auto rollbackFail = [this, &db, error](const QString &mensaje) {
+        db.rollback();
+        return fail(mensaje, error);
+    };
+
     const QString createEntrenamientos = QStringLiteral(
         "CREATE TABLE IF NOT EXISTS entrenamientos ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -139,8 +149,8 @@ bool DatabaseManager::initializeSchema(QString *error)
         "fecha TEXT NOT NULL"
         ")");
     if (!query.exec(createEntrenamientos)) {
-        return fail(QStringLiteral("No se pudo crear la tabla entrenamientos: %1")
-                        .arg(query.lastError().text()), error);
+        return rollbackFail(QStringLiteral("No se pudo crear la tabla entrenamientos: %1")
+                                .arg(query.lastError().text()));
     }
 
     const QString createSeries = QStringLiteral(
@@ -155,17 +165,40 @@ bool DatabaseManager::initializeSchema(QString *error)
         "FOREIGN KEY (entrenamiento_id) REFERENCES entrenamientos(id) ON DELETE CASCADE"
         ")");
     if (!query.exec(createSeries)) {
-        return fail(QStringLiteral("No se pudo crear la tabla series_realizadas: %1")
-                        .arg(query.lastError().text()), error);
+        return rollbackFail(QStringLiteral("No se pudo crear la tabla series_realizadas: %1")
+                                .arg(query.lastError().text()));
     }
 
-    query.exec(QStringLiteral(
-        "CREATE INDEX IF NOT EXISTS idx_entrenamientos_fecha ON entrenamientos(fecha)"));
-    query.exec(QStringLiteral(
-        "CREATE INDEX IF NOT EXISTS idx_series_entrenamiento ON series_realizadas(entrenamiento_id)"));
-    query.exec(QStringLiteral(
-        "CREATE INDEX IF NOT EXISTS idx_series_ejercicio ON series_realizadas(ejercicio_id)"));
+    const auto crearIndice = [&query, &rollbackFail](const QString &sql,
+                                                     const QString &descripcion) {
+        if (!query.exec(sql)) {
+            rollbackFail(QStringLiteral("No se pudo crear %1: %2")
+                             .arg(descripcion, query.lastError().text()));
+            return false;
+        }
+        return true;
+    };
+    if (!crearIndice(QStringLiteral(
+                         "CREATE INDEX IF NOT EXISTS idx_entrenamientos_fecha ON entrenamientos(fecha)"),
+                     QStringLiteral("el índice de fecha"))) {
+        return false;
+    }
+    if (!crearIndice(QStringLiteral(
+                         "CREATE INDEX IF NOT EXISTS idx_series_entrenamiento ON series_realizadas(entrenamiento_id)"),
+                     QStringLiteral("el índice de entrenamiento"))) {
+        return false;
+    }
+    if (!crearIndice(QStringLiteral(
+                         "CREATE INDEX IF NOT EXISTS idx_series_ejercicio ON series_realizadas(ejercicio_id)"),
+                     QStringLiteral("el índice de ejercicio"))) {
+        return false;
+    }
 
+    if (!db.commit()) {
+        db.rollback();
+        return fail(QStringLiteral("No se pudo confirmar el esquema: %1")
+                        .arg(db.lastError().text()), error);
+    }
     return true;
 }
 

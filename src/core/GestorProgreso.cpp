@@ -1,5 +1,8 @@
 #include "GestorProgreso.h"
 
+#include "HistorialCsvExporter.h"
+#include "ProgresoCalculos.h"
+
 #include <QHash>
 #include <QSet>
 #include <QStringList>
@@ -9,6 +12,29 @@
 
 namespace gymtrack {
 namespace core {
+
+namespace {
+
+struct MaximoSerie {
+    double peso = 0.0;
+    int repeticiones = 0;
+};
+
+MaximoSerie maximoParaEjercicio(const QVector<SerieRealizada> &series,
+                                const QString &ejercicioId)
+{
+    MaximoSerie resultado;
+    for (const SerieRealizada &serie : series) {
+        if (serie.ejercicioId() != ejercicioId || serie.pesoKg() <= resultado.peso) {
+            continue;
+        }
+        resultado.peso = serie.pesoKg();
+        resultado.repeticiones = serie.repeticiones();
+    }
+    return resultado;
+}
+
+} // namespace
 
 GestorProgreso::GestorProgreso(const QString &databasePath,
                                const QString &connectionName,
@@ -30,6 +56,11 @@ bool GestorProgreso::fail(const QString &message, QString *error)
         *error = message;
     }
     return false;
+}
+
+void GestorProgreso::setLastError(const QString &message) const
+{
+    m_lastError = message;
 }
 
 bool GestorProgreso::registrar(const Entrenamiento &entrenamiento, QString *error)
@@ -59,8 +90,12 @@ bool GestorProgreso::actualizar(const Entrenamiento &entrenamiento, QString *err
     if (!entrenamiento.isValid(&validacion)) {
         return fail(validacion, error);
     }
-    if (!m_repository.existe(entrenamiento.id())) {
-        return fail(QStringLiteral("No existe el entrenamiento que se intentó editar."), error);
+    QString existeError;
+    if (!m_repository.existe(entrenamiento.id(), &existeError)) {
+        const QString mensaje = existeError.isEmpty()
+                ? QStringLiteral("No existe el entrenamiento que se intentó editar.")
+                : existeError;
+        return fail(mensaje, error);
     }
 
     if (!m_repository.actualizar(entrenamiento, error)) {
@@ -75,8 +110,12 @@ bool GestorProgreso::actualizar(const Entrenamiento &entrenamiento, QString *err
 
 bool GestorProgreso::eliminar(int id, QString *error)
 {
-    if (id <= 0 || !m_repository.existe(id)) {
-        return fail(QStringLiteral("No existe el entrenamiento que se intentó eliminar."), error);
+    QString existeError;
+    if (id <= 0 || !m_repository.existe(id, &existeError)) {
+        const QString mensaje = (id <= 0 || existeError.isEmpty())
+                ? QStringLiteral("No existe el entrenamiento que se intentó eliminar.")
+                : existeError;
+        return fail(mensaje, error);
     }
     if (!m_repository.eliminar(id, error)) {
         m_lastError = m_repository.lastError();
@@ -88,14 +127,28 @@ bool GestorProgreso::eliminar(int id, QString *error)
     return true;
 }
 
-QVector<Entrenamiento> GestorProgreso::entrenamientos(const FiltrosProgreso &filtros) const
+QVector<Entrenamiento> GestorProgreso::entrenamientos(const FiltrosProgreso &filtros,
+                                                      QString *error) const
 {
-    return m_repository.listar(filtros);
+    const QVector<Entrenamiento> resultado = m_repository.listar(filtros, error);
+    const QString errorRepository = m_repository.lastError();
+    if (!errorRepository.isEmpty()) {
+        setLastError(errorRepository);
+        if (error) {
+            *error = errorRepository;
+        }
+    } else {
+        setLastError(QString());
+        if (error) {
+            error->clear();
+        }
+    }
+    return resultado;
 }
 
-Entrenamiento GestorProgreso::buscarPorId(int id) const
+Entrenamiento GestorProgreso::buscarPorId(int id, QString *error) const
 {
-    for (const Entrenamiento &entrenamiento : entrenamientos()) {
+    for (const Entrenamiento &entrenamiento : entrenamientos(FiltrosProgreso(), error)) {
         if (entrenamiento.id() == id) {
             return entrenamiento;
         }
@@ -118,32 +171,57 @@ QVector<Entrenamiento> GestorProgreso::filtrarPorEjercicio(const QString &ejerci
     return entrenamientos(filtros);
 }
 
-QVector<SerieRealizada> GestorProgreso::series(int entrenamientoId) const
+QVector<SerieRealizada> GestorProgreso::series(int entrenamientoId, QString *error) const
 {
-    return m_repository.seriesDe(entrenamientoId);
+    const QVector<SerieRealizada> resultado = m_repository.seriesDe(entrenamientoId, error);
+    const QString errorRepository = m_repository.lastError();
+    if (!errorRepository.isEmpty()) {
+        setLastError(errorRepository);
+        if (error) {
+            *error = errorRepository;
+        }
+    } else {
+        setLastError(QString());
+        if (error) {
+            error->clear();
+        }
+    }
+    return resultado;
 }
 
-QVector<FilaHistorial> GestorProgreso::historial(const FiltrosProgreso &filtros) const
+QVector<FilaHistorial> GestorProgreso::historial(const FiltrosProgreso &filtros,
+                                                 QString *error) const
 {
     QVector<FilaHistorial> filas;
-    for (const Entrenamiento &entrenamiento : entrenamientos(filtros)) {
+    for (const Entrenamiento &entrenamiento : entrenamientos(filtros, error)) {
+        const bool filtrado = !filtros.ejercicioId.isEmpty();
         FilaHistorial fila;
         fila.entrenamientoId = entrenamiento.id();
         fila.fecha = entrenamiento.fecha();
         fila.rutinaNombre = entrenamiento.rutinaNombre();
-        fila.numeroSeries = entrenamiento.series().size();
+        fila.filtradoPorEjercicio = filtrado;
 
         QStringList nombres;
         QSet<QString> vistos;
         int minimo = -1;
         int maximo = -1;
         for (const SerieRealizada &serie : entrenamiento.series()) {
-            if (!vistos.contains(serie.ejercicioId())) {
+            const bool coincide = !filtrado || serie.ejercicioId() == filtros.ejercicioId;
+            const QString nombre = serie.ejercicioNombre().isEmpty()
+                    ? serie.ejercicioId()
+                    : serie.ejercicioNombre();
+            if (coincide && !vistos.contains(serie.ejercicioId())) {
                 vistos.insert(serie.ejercicioId());
-                nombres.append(serie.ejercicioNombre().isEmpty()
-                                   ? serie.ejercicioId()
-                                   : serie.ejercicioNombre());
+                nombres.append(nombre);
+                if (filtrado) {
+                    fila.ejercicioFiltradoNombre = nombre;
+                }
             }
+            if (!coincide) {
+                continue;
+            }
+            fila.numeroSeries++;
+            fila.volumenKg += calculos::volumenSerie(serie);
             fila.pesoMaxKg = qMax(fila.pesoMaxKg, serie.pesoKg());
             minimo = minimo < 0 ? serie.repeticiones() : qMin(minimo, serie.repeticiones());
             maximo = maximo < 0 ? serie.repeticiones() : qMax(maximo, serie.repeticiones());
@@ -157,11 +235,13 @@ QVector<FilaHistorial> GestorProgreso::historial(const FiltrosProgreso &filtros)
     return filas;
 }
 
-EstadisticasProgreso GestorProgreso::estadisticas() const
+EstadisticasProgreso GestorProgreso::estadisticas(const FiltrosProgreso &filtros,
+                                                  QString *error) const
 {
     EstadisticasProgreso stats;
-    const QVector<Entrenamiento> todas = entrenamientos();
+    const QVector<Entrenamiento> todas = entrenamientos(filtros, error);
     stats.totalEntrenamientos = todas.size();
+    stats.volumenTotalKg = calculos::volumenTotal(todas);
 
     if (!todas.isEmpty()) {
         stats.ultimaRutina = todas.first().rutinaNombre();
@@ -177,10 +257,12 @@ EstadisticasProgreso GestorProgreso::estadisticas() const
                 registro.ejercicioId = serie.ejercicioId();
                 registro.ejercicioNombre = serie.ejercicioNombre();
                 registro.pesoMaxKg = serie.pesoKg();
+                registro.repeticiones = serie.repeticiones();
                 registro.fecha = entrenamiento.fecha();
                 maximos.insert(serie.ejercicioId(), registro);
             } else if (serie.pesoKg() > it->pesoMaxKg) {
                 it->pesoMaxKg = serie.pesoKg();
+                it->repeticiones = serie.repeticiones();
                 it->fecha = entrenamiento.fecha();
                 if (!serie.ejercicioNombre().isEmpty()) {
                     it->ejercicioNombre = serie.ejercicioNombre();
@@ -199,29 +281,25 @@ EstadisticasProgreso GestorProgreso::estadisticas() const
     return stats;
 }
 
-double GestorProgreso::pesoMaximo(const QString &ejercicioId) const
+double GestorProgreso::pesoMaximo(const QString &ejercicioId,
+                                  const FiltrosProgreso &filtros) const
 {
-    double maximo = 0.0;
-    for (const Entrenamiento &entrenamiento : filtrarPorEjercicio(ejercicioId)) {
-        for (const SerieRealizada &serie : entrenamiento.series()) {
-            if (serie.ejercicioId() == ejercicioId) {
-                maximo = qMax(maximo, serie.pesoKg());
-            }
-        }
-    }
-    return maximo;
+    FiltrosProgreso aplicados = filtros;
+    aplicados.ejercicioId = ejercicioId;
+    return estadisticas(aplicados).pesoMaximoGlobal();
 }
 
-QVector<PuntoEvolucion> GestorProgreso::evolucion(const QString &ejercicioId) const
+QVector<PuntoEvolucion> GestorProgreso::evolucion(const QString &ejercicioId,
+                                                  const FiltrosProgreso &filtros) const
 {
-    FiltrosProgreso filtros;
-    filtros.ejercicioId = ejercicioId;
+    FiltrosProgreso aplicados = filtros;
+    aplicados.ejercicioId = ejercicioId;
+    return evolucionTodosSegun(aplicados);
+}
+
+QVector<PuntoEvolucion> GestorProgreso::evolucionTodos(const FiltrosProgreso &filtros) const
+{
     return evolucionTodosSegun(filtros);
-}
-
-QVector<PuntoEvolucion> GestorProgreso::evolucionTodos() const
-{
-    return evolucionTodosSegun(FiltrosProgreso());
 }
 
 QVector<PuntoEvolucion> GestorProgreso::evolucionTodosSegun(
@@ -248,7 +326,6 @@ QVector<PuntoEvolucion> GestorProgreso::evolucionTodosSegun(
                 porEjercicio.insert(serie.ejercicioId(), punto);
             } else if (serie.pesoKg() > it->pesoMaxKg) {
                 it->pesoMaxKg = serie.pesoKg();
-                it->fecha = entrenamiento.fecha();
                 it->ejercicioNombre = nombre;
             }
         }
@@ -256,17 +333,101 @@ QVector<PuntoEvolucion> GestorProgreso::evolucionTodosSegun(
             puntos.append(it.value());
         }
     }
+    return calculos::agruparEvolucionDiaria(puntos);
+}
 
-    std::sort(puntos.begin(), puntos.end(), [](const PuntoEvolucion &a, const PuntoEvolucion &b) {
-        if (a.fecha != b.fecha) {
-            return a.fecha < b.fecha;
+QVector<ComparacionEjercicio> GestorProgreso::compararSesionAnterior(int entrenamientoId) const
+{
+    QVector<ComparacionEjercicio> resultado;
+    const QVector<Entrenamiento> todas = entrenamientos();
+
+    int indiceActual = -1;
+    for (int i = 0; i < todas.size(); ++i) {
+        if (todas.at(i).id() == entrenamientoId) {
+            indiceActual = i;
+            break;
         }
-        if (a.ejercicioNombre != b.ejercicioNombre) {
-            return a.ejercicioNombre < b.ejercicioNombre;
+    }
+    if (indiceActual < 0) {
+        return resultado;
+    }
+
+    const Entrenamiento &actual = todas.at(indiceActual);
+    const bool hayAnterior = indiceActual + 1 < todas.size();
+    const Entrenamiento *anterior = hayAnterior ? &todas.at(indiceActual + 1) : nullptr;
+
+    QSet<QString> vistos;
+    for (const SerieRealizada &serie : actual.series()) {
+        if (vistos.contains(serie.ejercicioId())) {
+            continue;
         }
-        return a.ejercicioId < b.ejercicioId;
-    });
-    return puntos;
+        vistos.insert(serie.ejercicioId());
+
+        const MaximoSerie maxActual = maximoParaEjercicio(actual.series(), serie.ejercicioId());
+        const MaximoSerie maxAnterior = anterior
+                ? maximoParaEjercicio(anterior->series(), serie.ejercicioId())
+                : MaximoSerie();
+
+        ComparacionEjercicio comparacion;
+        comparacion.ejercicioId = serie.ejercicioId();
+        comparacion.ejercicioNombre = serie.ejercicioNombre().isEmpty()
+                ? serie.ejercicioId()
+                : serie.ejercicioNombre();
+        comparacion.tieneSesionAnterior = hayAnterior;
+        comparacion.fechaActual = actual.fecha();
+        comparacion.pesoActualKg = maxActual.peso;
+        comparacion.repeticionesActual = maxActual.repeticiones;
+        if (anterior) {
+            comparacion.fechaAnterior = anterior->fecha();
+            comparacion.pesoAnteriorKg = maxAnterior.peso;
+            comparacion.repeticionesAnterior = maxAnterior.repeticiones;
+            comparacion.diferenciaKg = maxActual.peso - maxAnterior.peso;
+        }
+        resultado.append(comparacion);
+    }
+
+    std::sort(resultado.begin(), resultado.end(),
+              [](const ComparacionEjercicio &a, const ComparacionEjercicio &b) {
+                  return a.ejercicioNombre < b.ejercicioNombre;
+              });
+    return resultado;
+}
+
+QVector<Entrenamiento> GestorProgreso::ultimaSesionPorRutina(const QString &rutinaId,
+                                                             QString *error) const
+{
+    if (rutinaId.isEmpty()) {
+        return {};
+    }
+    FiltrosProgreso filtros;
+    filtros.rutinaId = rutinaId;
+    const QVector<Entrenamiento> sesiones = entrenamientos(filtros, error);
+    return sesiones.isEmpty() ? QVector<Entrenamiento>() : QVector<Entrenamiento>{sesiones.first()};
+}
+
+bool GestorProgreso::exportarHistorialCsv(const QString &ruta,
+                                          const FiltrosProgreso &filtros,
+                                          QString *error) const
+{
+    QString consultaError;
+    const QVector<Entrenamiento> sesiones = entrenamientos(filtros, &consultaError);
+    if (!consultaError.isEmpty()) {
+        setLastError(consultaError);
+        if (error) {
+            *error = consultaError;
+        }
+        return false;
+    }
+
+    HistorialCsvExporter exporter;
+    if (!exporter.exportar(ruta, sesiones, error)) {
+        setLastError(error && !error->isEmpty()
+                         ? *error
+                         : QStringLiteral("No se pudo exportar el historial."));
+        return false;
+    }
+    setLastError(QString());
+    return true;
 }
 
 } // namespace core

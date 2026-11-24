@@ -26,7 +26,7 @@ public:
     QVector<core::Entrenamiento> listar(const core::FiltrosProgreso &filtros = {},
                                         QString *error = nullptr) const;
     QVector<core::SerieRealizada> seriesDe(int entrenamientoId, QString *error = nullptr) const;
-    bool existe(int id) const;
+    bool existe(int id, QString *error = nullptr) const;
 
     QString lastError() const { return m_lastError; }
 

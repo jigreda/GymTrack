@@ -28,17 +28,31 @@ public:
     bool actualizar(const Entrenamiento &entrenamiento, QString *error = nullptr);
     bool eliminar(int id, QString *error = nullptr);
 
-    QVector<Entrenamiento> entrenamientos(const FiltrosProgreso &filtros = {}) const;
-    Entrenamiento buscarPorId(int id) const;
+    /* Las lecturas informan de errores sin confundirlos con listas vacías. */
+    QVector<Entrenamiento> entrenamientos(const FiltrosProgreso &filtros = {},
+                                          QString *error = nullptr) const;
+    Entrenamiento buscarPorId(int id, QString *error = nullptr) const;
     QVector<Entrenamiento> buscarPorFecha(const QDate &fecha) const;
     QVector<Entrenamiento> filtrarPorEjercicio(const QString &ejercicioId) const;
-    QVector<SerieRealizada> series(int entrenamientoId) const;
+    QVector<SerieRealizada> series(int entrenamientoId, QString *error = nullptr) const;
 
-    QVector<FilaHistorial> historial(const FiltrosProgreso &filtros = {}) const;
-    EstadisticasProgreso estadisticas() const;
-    double pesoMaximo(const QString &ejercicioId) const;
-    QVector<PuntoEvolucion> evolucion(const QString &ejercicioId) const;
-    QVector<PuntoEvolucion> evolucionTodos() const;
+    QVector<FilaHistorial> historial(const FiltrosProgreso &filtros = {},
+                                     QString *error = nullptr) const;
+    EstadisticasProgreso estadisticas(const FiltrosProgreso &filtros = {},
+                                      QString *error = nullptr) const;
+    double pesoMaximo(const QString &ejercicioId,
+                      const FiltrosProgreso &filtros = {}) const;
+    QVector<PuntoEvolucion> evolucion(const QString &ejercicioId,
+                                      const FiltrosProgreso &filtros = {}) const;
+    QVector<PuntoEvolucion> evolucionTodos(const FiltrosProgreso &filtros = {}) const;
+
+    /* Utilidades para las mejoras de Progreso 2.0. */
+    QVector<ComparacionEjercicio> compararSesionAnterior(int entrenamientoId) const;
+    QVector<Entrenamiento> ultimaSesionPorRutina(const QString &rutinaId,
+                                                 QString *error = nullptr) const;
+    bool exportarHistorialCsv(const QString &ruta,
+                              const FiltrosProgreso &filtros = {},
+                              QString *error = nullptr) const;
 
 signals:
     void progresoChanged();
@@ -46,10 +60,11 @@ signals:
 private:
     bool fail(const QString &message, QString *error);
     QVector<PuntoEvolucion> evolucionTodosSegun(const FiltrosProgreso &filtros) const;
+    void setLastError(const QString &message) const;
 
     database::DatabaseManager m_database;
     database::EntrenamientoRepository m_repository;
-    QString m_lastError;
+    mutable QString m_lastError;
 };
 
 } // namespace core

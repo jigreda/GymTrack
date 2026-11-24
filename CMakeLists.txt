@@ -35,6 +35,9 @@ set(GYMTRACK_CORE_SOURCES
     src/core/Entrenamiento.h
     src/core/Entrenamiento.cpp
     src/core/ProgresoModels.h
+    src/core/ProgresoCalculos.h
+    src/core/HistorialCsvExporter.h
+    src/core/HistorialCsvExporter.cpp
     src/core/GestorProgreso.h
     src/core/GestorProgreso.cpp
     src/database/DatabaseManager.h

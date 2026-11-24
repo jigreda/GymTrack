@@ -207,6 +207,9 @@ QVector<core::Entrenamiento> EntrenamientoRepository::listar(
             " AND EXISTS (SELECT 1 FROM series_realizadas f "
             "WHERE f.entrenamiento_id = e.id AND f.ejercicio_id = :ejercicio)");
     }
+    if (!filtros.rutinaId.isEmpty()) {
+        sql += QStringLiteral(" AND e.rutina_id = :rutina");
+    }
     sql += QStringLiteral(
         " ORDER BY e.fecha DESC, e.id DESC, s.numero_serie ASC, s.id ASC");
 
@@ -220,6 +223,9 @@ QVector<core::Entrenamiento> EntrenamientoRepository::listar(
     }
     if (!filtros.ejercicioId.isEmpty()) {
         query.bindValue(QStringLiteral(":ejercicio"), filtros.ejercicioId);
+    }
+    if (!filtros.rutinaId.isEmpty()) {
+        query.bindValue(QStringLiteral(":rutina"), filtros.rutinaId);
     }
 
     if (!query.exec()) {
@@ -295,15 +301,26 @@ QVector<core::SerieRealizada> EntrenamientoRepository::seriesDe(int entrenamient
     return result;
 }
 
-bool EntrenamientoRepository::existe(int id) const
+bool EntrenamientoRepository::existe(int id, QString *error) const
 {
     if (!m_database || !m_database->isOpen()) {
+        fail(QStringLiteral("La base de datos de progreso no está abierta."), error);
         return false;
     }
     QSqlQuery query(m_database->database());
-    query.prepare(QStringLiteral("SELECT COUNT(*) FROM entrenamientos WHERE id = ?"));
+    if (!query.prepare(QStringLiteral("SELECT COUNT(*) FROM entrenamientos WHERE id = ?"))) {
+        fail(QStringLiteral("No se pudo preparar la consulta de existencia: %1")
+                 .arg(query.lastError().text()), error);
+        return false;
+    }
     query.addBindValue(id);
-    return query.exec() && query.next() && query.value(0).toInt() > 0;
+    if (!query.exec() || !query.next()) {
+        fail(QStringLiteral("No se pudo comprobar el entrenamiento: %1")
+                 .arg(query.lastError().text()), error);
+        return false;
+    }
+    m_lastError.clear();
+    return query.value(0).toInt() > 0;
 }
 
 } // namespace database
