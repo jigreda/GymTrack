@@ -258,14 +258,18 @@ EstadisticasProgreso GestorProgreso::estadisticas(const FiltrosProgreso &filtros
                 registro.ejercicioNombre = serie.ejercicioNombre();
                 registro.pesoMaxKg = serie.pesoKg();
                 registro.repeticiones = serie.repeticiones();
+                registro.volumenKg = calculos::volumenSerie(serie);
                 registro.fecha = entrenamiento.fecha();
                 maximos.insert(serie.ejercicioId(), registro);
-            } else if (serie.pesoKg() > it->pesoMaxKg) {
-                it->pesoMaxKg = serie.pesoKg();
-                it->repeticiones = serie.repeticiones();
-                it->fecha = entrenamiento.fecha();
-                if (!serie.ejercicioNombre().isEmpty()) {
-                    it->ejercicioNombre = serie.ejercicioNombre();
+            } else {
+                it->volumenKg += calculos::volumenSerie(serie);
+                if (serie.pesoKg() > it->pesoMaxKg) {
+                    it->pesoMaxKg = serie.pesoKg();
+                    it->repeticiones = serie.repeticiones();
+                    it->fecha = entrenamiento.fecha();
+                    if (!serie.ejercicioNombre().isEmpty()) {
+                        it->ejercicioNombre = serie.ejercicioNombre();
+                    }
                 }
             }
         }

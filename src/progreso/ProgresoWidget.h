@@ -6,6 +6,7 @@
 
 class QComboBox;
 class QDateEdit;
+class QLabel;
 class QTableWidget;
 
 namespace gymtrack {
@@ -57,6 +58,8 @@ private:
     StatCard *m_totalCard = nullptr;
     StatCard *m_maxCard = nullptr;
     StatCard *m_lastCard = nullptr;
+    QLabel *m_volumeLabel = nullptr;
+    QLabel *m_recordsLabel = nullptr;
 };
 
 } // namespace gymtrack

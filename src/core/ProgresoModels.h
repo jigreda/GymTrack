@@ -40,6 +40,7 @@ struct RegistroMaximo {
     QString ejercicioNombre;
     double pesoMaxKg = 0.0;
     int repeticiones = 0;
+    double volumenKg = 0.0;
     QDate fecha;
 };
 

@@ -94,6 +94,11 @@ QWidget *ProgresoWidget::buildContent()
     statsRow->addWidget(m_lastCard, 1);
     layout->addLayout(statsRow);
 
+    m_volumeLabel = new QLabel(content);
+    m_volumeLabel->setObjectName(QStringLiteral("mutedLabel"));
+    m_volumeLabel->setWordWrap(true);
+    layout->addWidget(m_volumeLabel);
+
     // --- Filtros del historial ---
     auto *filterPanel = new QFrame(content);
     filterPanel->setObjectName(QStringLiteral("panel"));
@@ -181,11 +186,11 @@ QWidget *ProgresoWidget::buildContent()
     auto *evolutionHeader = new QHBoxLayout();
     auto *evolutionTitle = new QLabel(QStringLiteral("Evolución del entrenamiento"), evolutionPanel);
     evolutionTitle->setObjectName(QStringLiteral("panelTitle"));
-    auto *evolutionHint = new QLabel(QStringLiteral("Peso máximo por sesión · datos reales"),
-                                     evolutionPanel);
-    evolutionHint->setObjectName(QStringLiteral("mutedLabel"));
+    m_recordsLabel = new QLabel(evolutionPanel);
+    m_recordsLabel->setObjectName(QStringLiteral("mutedLabel"));
+    m_recordsLabel->setWordWrap(true);
     evolutionHeader->addWidget(evolutionTitle);
-    evolutionHeader->addWidget(evolutionHint);
+    evolutionHeader->addWidget(m_recordsLabel);
     evolutionHeader->addStretch(1);
 
     auto *evolutionRow = new QHBoxLayout();
@@ -372,6 +377,11 @@ void ProgresoWidget::reloadStats()
 {
     QString error;
     const core::EstadisticasProgreso stats = m_manager->estadisticas(m_filtros, &error);
+    m_volumeLabel->setText(
+        QStringLiteral("Volumen de carga externa en las sesiones consultadas: %1 kg. "
+                       "Es trabajo externo registrado, no una medida de hipertrofia; "
+                       "en ejercicios de peso corporal puede subestimar el trabajo total.")
+            .arg(stats.volumenTotalKg, 0, 'f', 1));
     m_totalCard->setValue(QString::number(stats.totalEntrenamientos));
     if (!error.isEmpty()) {
         m_maxCard->setValue(QStringLiteral("Error SQLite"));
@@ -399,6 +409,10 @@ void ProgresoWidget::reloadEvolution()
     const QString ejercicioId = porEjercicio
             ? m_exerciseFilter->currentData().toString()
             : QString();
+    m_recordsLabel->setText(porEjercicio
+                                ? QStringLiteral("Peso máximo por sesión · orden cronológico")
+                                : QStringLiteral("Récords personales y volumen por ejercicio · "
+                                                 "selecciona uno para ver su evolución"));
     QString error;
 
     auto limpiarGrafico = [this](const QString &caption) {
@@ -435,9 +449,10 @@ void ProgresoWidget::reloadEvolution()
             m_evolutionTable->setItem(
                 row, 0, new QTableWidgetItem(record.fecha.toString(QStringLiteral("dd/MM/yyyy"))));
             m_evolutionTable->setItem(
-                row, 1, new QTableWidgetItem(QStringLiteral("%1 · %2 reps")
+                row, 1, new QTableWidgetItem(QStringLiteral("%1 · %2 reps · vol. %3 kg")
                                                  .arg(record.ejercicioNombre)
-                                                 .arg(record.repeticiones)));
+                                                 .arg(record.repeticiones)
+                                                 .arg(record.volumenKg, 0, 'f', 1)));
             m_evolutionTable->setItem(
                 row, 2, new QTableWidgetItem(
                     QStringLiteral("%1 kg").arg(record.pesoMaxKg, 0, 'f', 1)));
