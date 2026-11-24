@@ -2,19 +2,24 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QComboBox>
+#include <QFile>
 #include <QDateEdit>
 #include <QDoubleSpinBox>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSettings>
 #include <QSpinBox>
 #include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QUuid>
 
+#include "MainWindow.h"
 #include "components/StatCard.h"
 #include "core/GestorProgreso.h"
+#include "core/TutorialPreferences.h"
 #include "dashboard/DashboardWidget.h"
+#include "database/DatabaseManager.h"
 #include "core/GymSession.h"
 #include "progreso/ProgresoWidget.h"
 #include "progreso/WorkoutDialog.h"
@@ -91,6 +96,7 @@ private slots:
     void editarYEliminarDesdeHistorial();
     void dashboardUsaDatosReales();
     void historialSobreviveCambioDeRutina();
+    void reinicioDeAplicacionPersiste();
 };
 
 void ProgresoUiTest::registroConVariasSeries()
@@ -353,6 +359,58 @@ void ProgresoUiTest::historialSobreviveCambioDeRutina()
     QCOMPARE(history->item(0, 1)->text(), QStringLiteral("Push A"));
     QCOMPARE(history->item(0, 2)->text(), QStringLiteral("Press de banca"));
     QCOMPARE(gestor.entrenamientos().first().series().size(), 1);
+}
+
+void ProgresoUiTest::reinicioDeAplicacionPersiste()
+{
+    QFile::remove(database::DatabaseManager::defaultDatabasePath());
+    QSettings settings;
+    tutorial::markCompleted(settings, true);
+
+    {
+        MainWindow primera;
+        QPushButton *registrar = nullptr;
+        for (QPushButton *button : primera.findChildren<QPushButton *>()) {
+            if (button->text().contains(QStringLiteral("Registrar entrenamiento"))) {
+                registrar = button;
+                break;
+            }
+        }
+        QVERIFY(registrar);
+
+        QTimer::singleShot(0, [&primera]() {
+            WorkoutDialog *dialog = nullptr;
+            for (WorkoutDialog *candidate : primera.findChildren<WorkoutDialog *>()) {
+                dialog = candidate;
+                break;
+            }
+            if (!dialog) {
+                return;
+            }
+            const QList<QComboBox *> combos = dialog->findChildren<QComboBox *>();
+            const int index = combos.at(0)->findData(QStringLiteral("routine-push"));
+            if (index >= 0) {
+                combos.at(0)->setCurrentIndex(index);
+            }
+            QDoubleSpinBox *weight = dialog->findChildren<QDoubleSpinBox *>().first();
+            weight->setValue(55.0);
+            if (QPushButton *add = findButton(dialog, QStringLiteral("Agregar serie"))) {
+                add->click();
+            }
+            acceptNextMessageBox();
+            if (QPushButton *save = findButton(dialog, QStringLiteral("Guardar entrenamiento"))) {
+                save->click();
+            }
+        });
+        registrar->click();
+    }
+
+    MainWindow segunda;
+    ProgresoWidget *progreso = segunda.findChild<ProgresoWidget *>();
+    QVERIFY(progreso);
+    QTableWidget *historial = progreso->findChildren<QTableWidget *>().first();
+    QCOMPARE(historial->rowCount(), 1);
+    QVERIFY(historial->item(0, 5)->text().contains(QStringLiteral("55.0")));
 }
 
 int main(int argc, char *argv[])
