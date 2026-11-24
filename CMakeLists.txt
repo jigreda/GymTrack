@@ -90,6 +90,8 @@ set(GYMTRACK_UI_SOURCES
     src/progreso/ProgresoWidget.cpp
     src/progreso/WorkoutDialog.h
     src/progreso/WorkoutDialog.cpp
+    src/progreso/SessionDetailDialog.h
+    src/progreso/SessionDetailDialog.cpp
 
     src/tutorial/WelcomeTutorialDialog.h
     src/tutorial/WelcomeTutorialDialog.cpp

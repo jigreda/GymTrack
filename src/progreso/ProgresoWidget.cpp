@@ -2,6 +2,7 @@
 
 #include "LineChartWidget.h"
 #include "SectionHeader.h"
+#include "SessionDetailDialog.h"
 #include "StatCard.h"
 #include "StyledButton.h"
 #include "Theme.h"
@@ -243,6 +244,29 @@ void ProgresoWidget::removeWorkout(int id)
     }
 }
 
+void ProgresoWidget::showWorkoutDetails(int id)
+{
+    QString error;
+    const core::Entrenamiento sesion = m_manager->buscarPorId(id, &error);
+    if (sesion.id() <= 0) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                             error.isEmpty()
+                                 ? QStringLiteral("No se encontró la sesión solicitada.")
+                                 : error);
+        return;
+    }
+    const QVector<core::SerieRealizada> series = m_manager->series(id, &error);
+    if (!error.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"), error);
+        return;
+    }
+    core::Entrenamiento copia = sesion;
+    copia.setSeries(series);
+
+    SessionDetailDialog dialog(copia, m_manager->compararSesionAnterior(id), this);
+    dialog.exec();
+}
+
 core::FiltrosProgreso ProgresoWidget::filtrosActuales() const
 {
     core::FiltrosProgreso filtros;
@@ -320,13 +344,27 @@ void ProgresoWidget::reloadHistory()
             QStringLiteral("%1 kg").arg(fila.pesoMaxKg, 0, 'f', 1)));
         m_historyTable->item(row, 0)->setData(Qt::UserRole, fila.entrenamientoId);
 
-        const theme::TableActions actions = theme::makeTableActions(m_historyTable);
-        actions.edit->setToolTip(QStringLiteral("Editar entrenamiento"));
-        actions.remove->setToolTip(QStringLiteral("Eliminar entrenamiento"));
+        auto *acciones = new QWidget(m_historyTable);
+        auto *accionesLayout = new QHBoxLayout(acciones);
+        accionesLayout->setContentsMargins(2, 2, 2, 2);
+        accionesLayout->setSpacing(2);
+        accionesLayout->setAlignment(Qt::AlignCenter);
+
+        QPushButton *detalles = theme::actionButton(QStringLiteral("chart"),
+                                                    QStringLiteral("Ver detalles"), acciones);
+        QPushButton *editar = theme::actionButton(QStringLiteral("edit"),
+                                                  QStringLiteral("Editar entrenamiento"), acciones);
+        QPushButton *eliminar = theme::actionButton(QStringLiteral("trash"),
+                                                    QStringLiteral("Eliminar entrenamiento"), acciones);
+        accionesLayout->addWidget(detalles);
+        accionesLayout->addWidget(editar);
+        accionesLayout->addWidget(eliminar);
+
         const int id = fila.entrenamientoId;
-        connect(actions.edit, &QPushButton::clicked, this, [this, id]() { editWorkout(id); });
-        connect(actions.remove, &QPushButton::clicked, this, [this, id]() { removeWorkout(id); });
-        m_historyTable->setCellWidget(row, 6, actions.widget);
+        connect(detalles, &QPushButton::clicked, this, [this, id]() { showWorkoutDetails(id); });
+        connect(editar, &QPushButton::clicked, this, [this, id]() { editWorkout(id); });
+        connect(eliminar, &QPushButton::clicked, this, [this, id]() { removeWorkout(id); });
+        m_historyTable->setCellWidget(row, 6, acciones);
     }
 }
 

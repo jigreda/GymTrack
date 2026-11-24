@@ -32,6 +32,7 @@ private slots:
     void applyFilters();
     void clearFilters();
     void reloadAll();
+    void showWorkoutDetails(int id);
     void editWorkout(int id);
     void removeWorkout(int id);
 
