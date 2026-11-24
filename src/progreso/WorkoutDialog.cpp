@@ -5,6 +5,7 @@
 #include "core/ExerciseCatalog.h"
 #include "core/GestorProgreso.h"
 #include "core/GymSession.h"
+#include "core/TrainingTypes.h"
 
 #include <QAbstractItemView>
 #include <QComboBox>
@@ -185,6 +186,16 @@ void WorkoutDialog::buildUi()
             this, &WorkoutDialog::onSerieCellClicked);
     root->addWidget(m_seriesTable);
 
+    auto *quick = new QHBoxLayout();
+    quick->setSpacing(10);
+    auto *copiarSerie = new StyledButton(QStringLiteral("Copiar serie anterior"),
+                                         QStringLiteral("layers"),
+                                         QStringLiteral("ghostButton"), this, 16);
+    copiarSerie->setMinimumHeight(34);
+    quick->addWidget(copiarSerie);
+    quick->addStretch(1);
+    root->addLayout(quick);
+
     auto *buttons = new QHBoxLayout();
     buttons->setSpacing(10);
     m_addSerieButton = new StyledButton(QStringLiteral("Agregar serie"),
@@ -209,6 +220,8 @@ void WorkoutDialog::buildUi()
             this, &WorkoutDialog::updateExerciseCombo);
     connect(m_addSerieButton, &QPushButton::clicked,
             this, &WorkoutDialog::addOrUpdateSerie);
+    connect(copiarSerie, &QPushButton::clicked,
+            this, &WorkoutDialog::copiarSerieAnterior);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(m_saveButton, &QPushButton::clicked, this, &WorkoutDialog::saveWorkout);
 
@@ -255,12 +268,17 @@ void WorkoutDialog::updateExerciseCombo()
     m_exerciseCombo->clear();
 
     QSet<QString> agregados;
-    auto addExercise = [this, &agregados](const QString &id, const QString &nombre) {
+    auto addExercise = [this, &agregados](const QString &id,
+                                          const QString &nombre,
+                                          const QString &grupo) {
         if (id.isEmpty() || agregados.contains(id)) {
             return;
         }
         agregados.insert(id);
-        m_exerciseCombo->addItem(nombre.isEmpty() ? id : nombre, id);
+        const QString base = nombre.isEmpty() ? id : nombre;
+        m_exerciseCombo->addItem(grupo.isEmpty()
+                                     ? base
+                                     : QStringLiteral("%1 · %2").arg(base, grupo), id);
     };
 
     const core::Routine *routine = m_session ? m_session->findRoutine(selectedRoutineId())
@@ -268,13 +286,18 @@ void WorkoutDialog::updateExerciseCombo()
     if (routine) {
         for (const core::RoutineExercise &config : routine->exercises) {
             const core::Exercise *exercise = core::ExerciseCatalog::findById(config.exerciseId);
-            addExercise(config.exerciseId, exercise ? exercise->name : config.exerciseId);
+            const QString grupo = exercise
+                    ? core::muscleGroupLabel(exercise->muscleGroup)
+                    : QString();
+            addExercise(config.exerciseId,
+                        exercise ? exercise->name : config.exerciseId,
+                        grupo);
         }
     }
 
     // En edición se conservan ejercicios históricos aunque la rutina haya cambiado.
     for (const core::SerieRealizada &serie : m_series) {
-        addExercise(serie.ejercicioId(), serie.ejercicioNombre());
+        addExercise(serie.ejercicioId(), serie.ejercicioNombre(), QString());
     }
 
     const int previous = current.isEmpty() ? -1 : m_exerciseCombo->findData(current);
@@ -403,6 +426,46 @@ void WorkoutDialog::addOrUpdateSerie()
     m_weightSpin->setValue(0.0);
     rebuildSeriesTable();
     clearSerieInputs();
+}
+
+void WorkoutDialog::copiarSerieAnterior()
+{
+    const QString ejercicioId = selectedExerciseId();
+    if (ejercicioId.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("GymTrack"),
+                                 QStringLiteral("Selecciona un ejercicio para copiar su serie anterior."));
+        return;
+    }
+
+    const int numeroActual = m_numeroSerieSpin->value();
+    int numeroOrigen = -1;
+    int repeticiones = 0;
+    double peso = 0.0;
+    for (const core::SerieRealizada &serie : m_series) {
+        if (serie.ejercicioId() != ejercicioId
+            || serie.numeroSerie() >= numeroActual
+            || serie.numeroSerie() <= numeroOrigen) {
+            continue;
+        }
+        numeroOrigen = serie.numeroSerie();
+        repeticiones = serie.repeticiones();
+        peso = serie.pesoKg();
+    }
+
+    if (numeroOrigen < 0) {
+        QMessageBox::information(this, QStringLiteral("GymTrack"),
+                                 QStringLiteral("No hay una serie anterior de este ejercicio para copiar."));
+        return;
+    }
+
+    m_selectedSerieRow = -1;
+    m_numeroSerieSpin->setValue(numeroOrigen + 1);
+    m_repsSpin->setValue(repeticiones);
+    m_weightSpin->setValue(peso);
+    if (m_addSerieButton) {
+        m_addSerieButton->setText(QStringLiteral("Agregar serie"));
+    }
+    // Los valores quedan listos para revisar; no se guarda nada automáticamente.
 }
 
 void WorkoutDialog::saveWorkout()

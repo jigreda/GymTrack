@@ -42,6 +42,7 @@ public:
 private slots:
     void updateExerciseCombo();
     void addOrUpdateSerie();
+    void copiarSerieAnterior();
     void onSerieCellClicked(int row, int column);
 
 private:
