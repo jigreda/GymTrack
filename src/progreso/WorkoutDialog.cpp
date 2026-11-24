@@ -242,6 +242,7 @@ void WorkoutDialog::loadForEdit(int id)
     if (m_saveButton) {
         m_saveButton->setText(QStringLiteral("Guardar cambios"));
     }
+    rebuildSeriesTable();
 }
 
 void WorkoutDialog::updateExerciseCombo()
