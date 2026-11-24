@@ -90,6 +90,7 @@ private slots:
     void filtrosEnInterfaz();
     void editarYEliminarDesdeHistorial();
     void dashboardUsaDatosReales();
+    void historialSobreviveCambioDeRutina();
 };
 
 void ProgresoUiTest::registroConVariasSeries()
@@ -329,6 +330,29 @@ void ProgresoUiTest::dashboardUsaDatosReales()
     QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 5), QStringLiteral("1"),
                                            QStringLiteral("Press de banca"), 60.0)));
     QCOMPARE(cards.at(2)->value(), QStringLiteral("1"));
+}
+
+void ProgresoUiTest::historialSobreviveCambioDeRutina()
+{
+    QTemporaryDir dir;
+    GestorProgreso gestor(dir.filePath(QStringLiteral("p.sqlite")), uniqueConnection());
+    GymSession session;
+    QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 5), QStringLiteral("1"),
+                                           QStringLiteral("Press de banca"), 60.0)));
+
+    const Routine *original = session.findRoutine(QStringLiteral("routine-push"));
+    QVERIFY(original);
+    Routine modificado = *original;
+    modificado.name = QStringLiteral("Push modificado");
+    modificado.exercises.clear();
+    QVERIFY(session.upsertRoutine(modificado));
+
+    ProgresoWidget widget(&session, &gestor);
+    QTableWidget *history = widget.findChildren<QTableWidget *>().first();
+    QCOMPARE(history->rowCount(), 1);
+    QCOMPARE(history->item(0, 1)->text(), QStringLiteral("Push A"));
+    QCOMPARE(history->item(0, 2)->text(), QStringLiteral("Press de banca"));
+    QCOMPARE(gestor.entrenamientos().first().series().size(), 1);
 }
 
 int main(int argc, char *argv[])
