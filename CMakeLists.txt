@@ -35,6 +35,10 @@ set(GYMTRACK_CORE_SOURCES
     src/core/Entrenamiento.h
     src/core/Entrenamiento.cpp
     src/core/ProgresoModels.h
+    src/database/DatabaseManager.h
+    src/database/DatabaseManager.cpp
+    src/database/EntrenamientoRepository.h
+    src/database/EntrenamientoRepository.cpp
 )
 
 add_library(gymtrack_core STATIC ${GYMTRACK_CORE_SOURCES})
