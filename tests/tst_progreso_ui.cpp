@@ -211,8 +211,9 @@ void ProgresoUiTest::historialYEstadisticasReales()
     const QList<QTableWidget *> tables = widget.findChildren<QTableWidget *>();
     QCOMPARE(tables.size(), 2);
     QCOMPARE(tables.at(0)->rowCount(), 2);
-    QCOMPARE(tables.at(1)->rowCount(), 2);
-    QCOMPARE(tables.at(1)->item(0, 0)->text(), QStringLiteral("05/11/2026"));
+    // Sin ejercicio seleccionado se muestra un resumen de récords, no una línea mezclada.
+    QCOMPARE(tables.at(1)->rowCount(), 1);
+    QCOMPARE(tables.at(1)->item(0, 0)->text(), QStringLiteral("12/11/2026"));
 
     const QList<StatCard *> cards = widget.findChildren<StatCard *>();
     QCOMPARE(cards.size(), 3);

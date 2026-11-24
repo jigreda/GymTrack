@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/ProgresoModels.h"
+
 #include <QWidget>
 
 class QComboBox;
@@ -35,12 +37,15 @@ private slots:
 
 private:
     QWidget *buildContent();
+    core::FiltrosProgreso filtrosActuales() const;
     void reloadHistory();
     void reloadStats();
     void reloadEvolution();
 
     core::GymSession *m_session = nullptr;
     core::GestorProgreso *m_manager = nullptr;
+    /* Única fuente de filtros para historial, evolución, gráfico y tarjetas. */
+    core::FiltrosProgreso m_filtros;
 
     QDateEdit *m_fromDate = nullptr;
     QDateEdit *m_toDate = nullptr;

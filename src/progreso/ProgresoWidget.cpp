@@ -43,6 +43,9 @@ ProgresoWidget::ProgresoWidget(core::GymSession *session,
     connect(m_manager, &core::GestorProgreso::progresoChanged,
             this, &ProgresoWidget::reloadAll);
 
+    m_filtros.desde = QDate(2000, 1, 1);
+    m_filtros.hasta = QDate(2100, 12, 31);
+
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
 
@@ -240,21 +243,30 @@ void ProgresoWidget::removeWorkout(int id)
     }
 }
 
-void ProgresoWidget::applyFilters()
+core::FiltrosProgreso ProgresoWidget::filtrosActuales() const
 {
-    QString error;
     core::FiltrosProgreso filtros;
     filtros.desde = m_fromDate->date();
     filtros.hasta = m_toDate->date();
     filtros.ejercicioId = m_exerciseFilter->currentIndex() > 0
             ? m_exerciseFilter->currentData().toString()
             : QString();
-    if (!filtros.esValido(&error)) {
+    return filtros;
+}
+
+void ProgresoWidget::applyFilters()
+{
+    const core::FiltrosProgreso nuevos = filtrosActuales();
+    QString error;
+    if (!nuevos.esValido(&error)) {
         QMessageBox::warning(this, QStringLiteral("GymTrack"), error);
         return;
     }
-    reloadHistory();
-    reloadEvolution();
+    if (nuevos == m_filtros) {
+        return; // Evita consultas innecesarias.
+    }
+    m_filtros = nuevos;
+    reloadAll();
 }
 
 void ProgresoWidget::clearFilters()
@@ -262,8 +274,12 @@ void ProgresoWidget::clearFilters()
     m_fromDate->setDate(QDate(2000, 1, 1));
     m_toDate->setDate(QDate(2100, 12, 31));
     m_exerciseFilter->setCurrentIndex(0);
-    reloadHistory();
-    reloadEvolution();
+    const core::FiltrosProgreso nuevos = filtrosActuales();
+    if (nuevos == m_filtros) {
+        return;
+    }
+    m_filtros = nuevos;
+    reloadAll();
 }
 
 void ProgresoWidget::reloadAll()
@@ -275,19 +291,16 @@ void ProgresoWidget::reloadAll()
 
 void ProgresoWidget::reloadHistory()
 {
-    core::FiltrosProgreso filtros;
-    filtros.desde = m_fromDate->date();
-    filtros.hasta = m_toDate->date();
-    filtros.ejercicioId = m_exerciseFilter->currentIndex() > 0
-            ? m_exerciseFilter->currentData().toString()
-            : QString();
-    const QVector<core::FilaHistorial> filas = m_manager->historial(filtros);
+    QString error;
+    const QVector<core::FilaHistorial> filas = m_manager->historial(m_filtros, &error);
 
     m_historyTable->clearSpans();
     m_historyTable->setRowCount(filas.isEmpty() ? 1 : filas.size());
     if (filas.isEmpty()) {
-        m_historyTable->setItem(0, 0, new QTableWidgetItem(
-            QStringLiteral("Sin entrenamientos registrados para los filtros actuales.")));
+        const QString mensaje = error.isEmpty()
+                ? QStringLiteral("Sin entrenamientos registrados para los filtros actuales.")
+                : QStringLiteral("Error al consultar SQLite: %1").arg(error);
+        m_historyTable->setItem(0, 0, new QTableWidgetItem(mensaje));
         m_historyTable->setSpan(0, 0, 1, m_historyTable->columnCount());
         return;
     }
@@ -297,7 +310,10 @@ void ProgresoWidget::reloadHistory()
         m_historyTable->setItem(row, 0,
                                 new QTableWidgetItem(fila.fecha.toString(QStringLiteral("dd/MM/yyyy"))));
         m_historyTable->setItem(row, 1, new QTableWidgetItem(fila.rutinaNombre));
-        m_historyTable->setItem(row, 2, new QTableWidgetItem(fila.ejercicios));
+        const QString ejercicios = fila.filtradoPorEjercicio
+                ? QStringLiteral("%1 (filtrado)").arg(fila.ejercicioFiltradoNombre)
+                : fila.ejercicios;
+        m_historyTable->setItem(row, 2, new QTableWidgetItem(ejercicios));
         m_historyTable->setItem(row, 3, new QTableWidgetItem(QString::number(fila.numeroSeries)));
         m_historyTable->setItem(row, 4, new QTableWidgetItem(fila.repeticiones));
         m_historyTable->setItem(row, 5, new QTableWidgetItem(
@@ -316,16 +332,24 @@ void ProgresoWidget::reloadHistory()
 
 void ProgresoWidget::reloadStats()
 {
-    const core::EstadisticasProgreso stats = m_manager->estadisticas();
+    QString error;
+    const core::EstadisticasProgreso stats = m_manager->estadisticas(m_filtros, &error);
     m_totalCard->setValue(QString::number(stats.totalEntrenamientos));
+    if (!error.isEmpty()) {
+        m_maxCard->setValue(QStringLiteral("Error SQLite"));
+        m_lastCard->setValue(QStringLiteral("Sin datos"));
+        return;
+    }
     if (stats.totalEntrenamientos == 0) {
         m_maxCard->setValue(QStringLiteral("—"));
         m_lastCard->setValue(QStringLiteral("Sin registros"));
         return;
     }
 
-    m_maxCard->setValue(QStringLiteral("%1 kg")
-                            .arg(stats.pesoMaximoGlobal(), 0, 'f', 1));
+    const double maximo = m_filtros.ejercicioId.isEmpty()
+            ? stats.pesoMaximoGlobal()
+            : m_manager->pesoMaximo(m_filtros.ejercicioId, m_filtros);
+    m_maxCard->setValue(QStringLiteral("%1 kg").arg(maximo, 0, 'f', 1));
     m_lastCard->setValue(QStringLiteral("%1 · %2")
                              .arg(stats.ultimaRutina,
                                   stats.ultimaFecha.toString(QStringLiteral("dd/MM/yyyy"))));
@@ -333,42 +357,90 @@ void ProgresoWidget::reloadStats()
 
 void ProgresoWidget::reloadEvolution()
 {
-    QVector<core::PuntoEvolucion> puntos;
-    if (m_exerciseFilter->currentIndex() > 0) {
-        puntos = m_manager->evolucion(m_exerciseFilter->currentData().toString());
-    } else {
-        puntos = m_manager->evolucionTodos();
-    }
+    const bool porEjercicio = m_exerciseFilter->currentIndex() > 0;
+    const QString ejercicioId = porEjercicio
+            ? m_exerciseFilter->currentData().toString()
+            : QString();
+    QString error;
 
-    m_evolutionTable->clearSpans();
-    m_evolutionTable->setRowCount(puntos.isEmpty() ? 1 : puntos.size());
-    if (puntos.isEmpty()) {
-        m_evolutionTable->setItem(0, 0, new QTableWidgetItem(
-            QStringLiteral("Sin datos de evolución todavía.")));
-        m_evolutionTable->setSpan(0, 0, 1, m_evolutionTable->columnCount());
+    auto limpiarGrafico = [this](const QString &caption) {
         m_chart->setSeries({});
         m_chart->setLabels({});
-        m_chart->setCaption(QString());
+        m_chart->setCaption(caption);
+    };
+    auto filaVacia = [this](const QString &mensaje) {
+        m_evolutionTable->clearSpans();
+        m_evolutionTable->setRowCount(1);
+        m_evolutionTable->setItem(0, 0, new QTableWidgetItem(mensaje));
+        m_evolutionTable->setSpan(0, 0, 1, m_evolutionTable->columnCount());
+    };
+
+    // "Todos" nunca mezcla pesos de ejercicios distintos: muestra récords.
+    if (!porEjercicio) {
+        const core::EstadisticasProgreso stats = m_manager->estadisticas(m_filtros, &error);
+        limpiarGrafico(error.isEmpty()
+                           ? QStringLiteral("SELECCIONA UN EJERCICIO PARA VER SU EVOLUCIÓN")
+                           : QStringLiteral("ERROR SQLITE"));
+        if (!error.isEmpty()) {
+            filaVacia(QStringLiteral("Error al consultar SQLite: %1").arg(error));
+            return;
+        }
+        if (stats.maximos.isEmpty()) {
+            filaVacia(QStringLiteral("Sin récords registrados para los filtros actuales."));
+            return;
+        }
+
+        m_evolutionTable->clearSpans();
+        m_evolutionTable->setRowCount(stats.maximos.size());
+        for (int row = 0; row < stats.maximos.size(); ++row) {
+            const core::RegistroMaximo &record = stats.maximos.at(row);
+            m_evolutionTable->setItem(
+                row, 0, new QTableWidgetItem(record.fecha.toString(QStringLiteral("dd/MM/yyyy"))));
+            m_evolutionTable->setItem(
+                row, 1, new QTableWidgetItem(QStringLiteral("%1 · %2 reps")
+                                                 .arg(record.ejercicioNombre)
+                                                 .arg(record.repeticiones)));
+            m_evolutionTable->setItem(
+                row, 2, new QTableWidgetItem(
+                    QStringLiteral("%1 kg").arg(record.pesoMaxKg, 0, 'f', 1)));
+        }
+        return;
+    }
+
+    const QVector<core::PuntoEvolucion> puntos = m_manager->evolucion(ejercicioId, m_filtros);
+    error = m_manager->lastError();
+    if (!error.isEmpty()) {
+        limpiarGrafico(QStringLiteral("ERROR SQLITE"));
+        filaVacia(QStringLiteral("Error al consultar SQLite: %1").arg(error));
+        return;
+    }
+    if (puntos.isEmpty()) {
+        limpiarGrafico(QStringLiteral("SIN DATOS DE EVOLUCIÓN"));
+        filaVacia(QStringLiteral("Sin datos de evolución para este ejercicio y estos filtros."));
         return;
     }
 
     QVector<double> valores;
     QStringList etiquetas;
     valores.reserve(puntos.size());
+    m_evolutionTable->clearSpans();
+    m_evolutionTable->setRowCount(puntos.size());
     for (int row = 0; row < puntos.size(); ++row) {
         const core::PuntoEvolucion &punto = puntos.at(row);
-        m_evolutionTable->setItem(row, 0,
-                                  new QTableWidgetItem(punto.fecha.toString(QStringLiteral("dd/MM/yyyy"))));
+        m_evolutionTable->setItem(
+            row, 0, new QTableWidgetItem(punto.fecha.toString(QStringLiteral("dd/MM/yyyy"))));
         m_evolutionTable->setItem(row, 1, new QTableWidgetItem(punto.ejercicioNombre));
-        m_evolutionTable->setItem(row, 2, new QTableWidgetItem(
-            QStringLiteral("%1 kg").arg(punto.pesoMaxKg, 0, 'f', 1)));
+        m_evolutionTable->setItem(
+            row, 2, new QTableWidgetItem(
+                QStringLiteral("%1 kg").arg(punto.pesoMaxKg, 0, 'f', 1)));
         valores.append(punto.pesoMaxKg);
         etiquetas.append(punto.fecha.toString(QStringLiteral("dd/MM")));
     }
 
     m_chart->setLabels(etiquetas);
-    m_chart->setSeries({{QStringLiteral("Peso máximo"), theme::color::red(), valores}});
-    m_chart->setCaption(QStringLiteral("DATOS REALES"));
+    m_chart->setSeries({{puntos.first().ejercicioNombre, theme::color::red(), valores}});
+    m_chart->setCaption(QStringLiteral("EVOLUCIÓN · %1")
+                            .arg(puntos.first().ejercicioNombre.toUpper()));
 }
 
 } // namespace gymtrack
