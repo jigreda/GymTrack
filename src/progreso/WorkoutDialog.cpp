@@ -191,8 +191,13 @@ void WorkoutDialog::buildUi()
     auto *copiarSerie = new StyledButton(QStringLiteral("Copiar serie anterior"),
                                          QStringLiteral("layers"),
                                          QStringLiteral("ghostButton"), this, 16);
+    auto *usarUltima = new StyledButton(QStringLiteral("Usar último entrenamiento como referencia"),
+                                        QStringLiteral("calendar"),
+                                        QStringLiteral("ghostButton"), this, 16);
     copiarSerie->setMinimumHeight(34);
+    usarUltima->setMinimumHeight(34);
     quick->addWidget(copiarSerie);
+    quick->addWidget(usarUltima);
     quick->addStretch(1);
     root->addLayout(quick);
 
@@ -222,6 +227,8 @@ void WorkoutDialog::buildUi()
             this, &WorkoutDialog::addOrUpdateSerie);
     connect(copiarSerie, &QPushButton::clicked,
             this, &WorkoutDialog::copiarSerieAnterior);
+    connect(usarUltima, &QPushButton::clicked,
+            this, &WorkoutDialog::usarUltimaSesion);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(m_saveButton, &QPushButton::clicked, this, &WorkoutDialog::saveWorkout);
 
@@ -466,6 +473,87 @@ void WorkoutDialog::copiarSerieAnterior()
         m_addSerieButton->setText(QStringLiteral("Agregar serie"));
     }
     // Los valores quedan listos para revisar; no se guarda nada automáticamente.
+}
+
+void WorkoutDialog::usarUltimaSesion()
+{
+    const QString rutinaId = selectedRoutineId();
+    if (rutinaId.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("GymTrack"),
+                                 QStringLiteral("Selecciona una rutina existente."));
+        return;
+    }
+    if (!m_manager) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"),
+                             QStringLiteral("El gestor de progreso no está disponible."));
+        return;
+    }
+
+    const core::Routine *rutina = m_session ? m_session->findRoutine(rutinaId) : nullptr;
+    if (!rutina) {
+        QMessageBox::information(this, QStringLiteral("GymTrack"),
+                                 QStringLiteral("La rutina seleccionada ya no existe."));
+        return;
+    }
+
+    QString error;
+    const QVector<core::Entrenamiento> sesiones = m_manager->ultimaSesionPorRutina(rutinaId, &error);
+    if (!error.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("GymTrack"), error);
+        return;
+    }
+    if (sesiones.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("GymTrack"),
+                                 QStringLiteral("No hay un entrenamiento anterior de esta rutina."));
+        return;
+    }
+
+    QSet<QString> permitidos;
+    for (const core::RoutineExercise &config : rutina->exercises) {
+        permitidos.insert(config.exerciseId);
+    }
+
+    QVector<core::SerieRealizada> copiadas;
+    QSet<QString> pares;
+    for (core::SerieRealizada serie : sesiones.first().series()) {
+        if (!permitidos.contains(serie.ejercicioId())) {
+            continue;
+        }
+        const QString clave = serie.ejercicioId()
+                + QStringLiteral("|") + QString::number(serie.numeroSerie());
+        if (pares.contains(clave)) {
+            continue;
+        }
+        pares.insert(clave);
+        serie.setId(0);
+        serie.setEntrenamientoId(m_editedId);
+        copiadas.append(serie);
+    }
+
+    if (copiadas.isEmpty()) {
+        QMessageBox::information(
+            this, QStringLiteral("GymTrack"),
+            QStringLiteral("El último entrenamiento no tiene series de los ejercicios "
+                           "que hoy pertenecen a esta rutina."));
+        return;
+    }
+
+    if (!m_series.isEmpty()) {
+        const auto respuesta = QMessageBox::question(
+            this, QStringLiteral("GymTrack"),
+            QStringLiteral("¿Reemplazar las series actuales con los valores de la última sesión?"),
+            QMessageBox::Yes | QMessageBox::No);
+        if (respuesta != QMessageBox::Yes) {
+            return;
+        }
+    }
+
+    m_series = copiadas;
+    rebuildSeriesTable();
+    clearSerieInputs();
+    QMessageBox::information(
+        this, QStringLiteral("GymTrack"),
+        QStringLiteral("Valores copiados como referencia. Revísalos y guarda cuando quieras."));
 }
 
 void WorkoutDialog::saveWorkout()

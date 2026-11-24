@@ -43,6 +43,7 @@ private slots:
     void updateExerciseCombo();
     void addOrUpdateSerie();
     void copiarSerieAnterior();
+    void usarUltimaSesion();
     void onSerieCellClicked(int row, int column);
 
 private:
