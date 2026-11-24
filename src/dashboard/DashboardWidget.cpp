@@ -7,6 +7,7 @@
 #include "Theme.h"
 #include "DashboardBanner.h"
 #include "PersonalRecordsPanel.h"
+#include "core/GestorProgreso.h"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -19,10 +20,16 @@
 
 namespace gymtrack {
 
-DashboardWidget::DashboardWidget(QWidget *parent)
+DashboardWidget::DashboardWidget(core::GestorProgreso *manager, QWidget *parent)
     : QWidget(parent)
+    , m_manager(manager)
 {
     setObjectName(QStringLiteral("mainBackground"));
+
+    if (m_manager) {
+        connect(m_manager, &core::GestorProgreso::progresoChanged,
+                this, &DashboardWidget::reloadProgressStats);
+    }
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -63,14 +70,16 @@ QWidget *DashboardWidget::buildContent()
                                      QStringLiteral("orange"),
                                      QString(),
                                      QStringLiteral("calendar")), 1);
-    statsRow->addWidget(new StatCard(QStringLiteral("Entrenamientos realizados"),
-                                     QStringLiteral("18"),
-                                     QStringLiteral("activity"),
-                                     content,
-                                     QStringLiteral("red"),
-                                     QStringLiteral(":/images/stat-weights.jpg"),
-                                     QStringLiteral("photo")), 1);
+    m_workoutsCard = new StatCard(QStringLiteral("Entrenamientos realizados"),
+                                  QStringLiteral("0"),
+                                  QStringLiteral("activity"),
+                                  content,
+                                  QStringLiteral("red"),
+                                  QStringLiteral(":/images/stat-weights.jpg"),
+                                  QStringLiteral("photo"));
+    statsRow->addWidget(m_workoutsCard, 1);
     layout->addLayout(statsRow);
+    reloadProgressStats();
 
     // --- Rutinas destacadas ---
     auto *routinesTitleRow = new QHBoxLayout();
@@ -202,6 +211,13 @@ QWidget *DashboardWidget::buildContent()
 
     layout->addStretch(1);
     return content;
+}
+
+void DashboardWidget::reloadProgressStats()
+{
+    if (m_manager && m_workoutsCard) {
+        m_workoutsCard->setValue(QString::number(m_manager->estadisticas().totalEntrenamientos));
+    }
 }
 
 } // namespace gymtrack

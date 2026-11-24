@@ -1,6 +1,8 @@
 #include <QtTest>
+#include <QAbstractButton>
 #include <QApplication>
 #include <QComboBox>
+#include <QDateEdit>
 #include <QDoubleSpinBox>
 #include <QMessageBox>
 #include <QPushButton>
@@ -10,8 +12,11 @@
 #include <QTimer>
 #include <QUuid>
 
+#include "components/StatCard.h"
 #include "core/GestorProgreso.h"
+#include "dashboard/DashboardWidget.h"
 #include "core/GymSession.h"
+#include "progreso/ProgresoWidget.h"
 #include "progreso/WorkoutDialog.h"
 
 using namespace gymtrack;
@@ -24,10 +29,31 @@ QString uniqueConnection()
     return QStringLiteral("tst_ui_") + QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
+Entrenamiento sesionParaUi(const QDate &fecha,
+                           const QString &ejercicioId,
+                           const QString &ejercicioNombre,
+                           double peso)
+{
+    Entrenamiento entrenamiento(0, QStringLiteral("routine-push"),
+                                QStringLiteral("Push A"), fecha);
+    entrenamiento.addSerie(SerieRealizada(0, ejercicioId, ejercicioNombre, 1, 10, peso));
+    return entrenamiento;
+}
+
 QPushButton *findButton(QWidget *parent, const QString &text)
 {
     for (QPushButton *button : parent->findChildren<QPushButton *>()) {
         if (button->text() == text) {
+            return button;
+        }
+    }
+    return nullptr;
+}
+
+QPushButton *findActionButton(QWidget *container, const QString &tooltipPrefix)
+{
+    for (QPushButton *button : container->findChildren<QPushButton *>()) {
+        if (button->toolTip().startsWith(tooltipPrefix)) {
             return button;
         }
     }
@@ -39,7 +65,11 @@ void acceptNextMessageBox()
     QTimer::singleShot(0, []() {
         for (QWidget *widget : QApplication::topLevelWidgets()) {
             if (auto *message = qobject_cast<QMessageBox *>(widget)) {
-                message->accept();
+                if (QAbstractButton *yes = message->button(QMessageBox::Yes)) {
+                    yes->click();
+                } else {
+                    message->accept();
+                }
                 return;
             }
         }
@@ -56,6 +86,10 @@ private slots:
     void registroConVariasSeries();
     void soloEjerciciosDeLaRutina();
     void rutinaVaciaNoRegistra();
+    void historialYEstadisticasReales();
+    void filtrosEnInterfaz();
+    void editarYEliminarDesdeHistorial();
+    void dashboardUsaDatosReales();
 };
 
 void ProgresoUiTest::registroConVariasSeries()
@@ -154,6 +188,147 @@ void ProgresoUiTest::rutinaVaciaNoRegistra()
     save->click();
 
     QVERIFY(gestor.entrenamientos().isEmpty());
+}
+
+void ProgresoUiTest::historialYEstadisticasReales()
+{
+    QTemporaryDir dir;
+    GestorProgreso gestor(dir.filePath(QStringLiteral("p.sqlite")), uniqueConnection());
+    GymSession session;
+    QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 12), QStringLiteral("1"),
+                                           QStringLiteral("Press de banca"), 70.0)));
+    QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 5), QStringLiteral("1"),
+                                           QStringLiteral("Press de banca"), 60.0)));
+
+    ProgresoWidget widget(&session, &gestor);
+    const QList<QTableWidget *> tables = widget.findChildren<QTableWidget *>();
+    QCOMPARE(tables.size(), 2);
+    QCOMPARE(tables.at(0)->rowCount(), 2);
+    QCOMPARE(tables.at(1)->rowCount(), 2);
+    QCOMPARE(tables.at(1)->item(0, 0)->text(), QStringLiteral("05/11/2026"));
+
+    const QList<StatCard *> cards = widget.findChildren<StatCard *>();
+    QCOMPARE(cards.size(), 3);
+    QCOMPARE(cards.at(0)->value(), QStringLiteral("2"));
+    QCOMPARE(cards.at(1)->value(), QStringLiteral("70.0 kg"));
+    QVERIFY(cards.at(2)->value().contains(QStringLiteral("Push A")));
+}
+
+void ProgresoUiTest::filtrosEnInterfaz()
+{
+    QTemporaryDir dir;
+    GestorProgreso gestor(dir.filePath(QStringLiteral("p.sqlite")), uniqueConnection());
+    GymSession session;
+    QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 5), QStringLiteral("1"),
+                                           QStringLiteral("Press de banca"), 60.0)));
+    QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 12), QStringLiteral("1"),
+                                           QStringLiteral("Press de banca"), 70.0)));
+    QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 20), QStringLiteral("3"),
+                                           QStringLiteral("Sentadilla"), 80.0)));
+
+    ProgresoWidget widget(&session, &gestor);
+    QTableWidget *history = widget.findChildren<QTableWidget *>().first();
+    QCOMPARE(history->rowCount(), 3);
+
+    const QList<QComboBox *> combos = widget.findChildren<QComboBox *>();
+    QVERIFY(!combos.isEmpty());
+    const int exerciseIndex = combos.first()->findData(QStringLiteral("1"));
+    QVERIFY(exerciseIndex >= 0);
+    combos.first()->setCurrentIndex(exerciseIndex);
+
+    const QList<QDateEdit *> dates = widget.findChildren<QDateEdit *>();
+    QCOMPARE(dates.size(), 2);
+    dates.at(0)->setDate(QDate(2026, 11, 10));
+    dates.at(1)->setDate(QDate(2026, 11, 30));
+
+    QPushButton *apply = findButton(&widget, QStringLiteral("Aplicar filtros"));
+    QVERIFY(apply);
+    apply->click();
+    QCOMPARE(history->rowCount(), 1);
+
+    QPushButton *clear = findButton(&widget, QStringLiteral("Limpiar filtros"));
+    QVERIFY(clear);
+    clear->click();
+    QCOMPARE(history->rowCount(), 3);
+}
+
+void ProgresoUiTest::editarYEliminarDesdeHistorial()
+{
+    QTemporaryDir dir;
+    GestorProgreso gestor(dir.filePath(QStringLiteral("p.sqlite")), uniqueConnection());
+    GymSession session;
+    QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 5), QStringLiteral("1"),
+                                           QStringLiteral("Press de banca"), 60.0)));
+
+    ProgresoWidget widget(&session, &gestor);
+    QTableWidget *history = widget.findChildren<QTableWidget *>().first();
+    QCOMPARE(history->rowCount(), 1);
+
+    QWidget *actionsWidget = history->cellWidget(0, 6);
+    QVERIFY(actionsWidget);
+    QPushButton *edit = findActionButton(actionsWidget, QStringLiteral("Editar"));
+    QVERIFY(edit);
+
+    QTimer::singleShot(0, [&widget]() {
+        WorkoutDialog *dialog = nullptr;
+        for (WorkoutDialog *candidate : widget.findChildren<WorkoutDialog *>()) {
+            dialog = candidate;
+            break;
+        }
+        if (!dialog || dialog->editedWorkoutId() <= 0) {
+            return;
+        }
+        QTableWidget *series = dialog->findChild<QTableWidget *>(QStringLiteral("seriesTable"));
+        if (!series || series->rowCount() < 1) {
+            return;
+        }
+        QMetaObject::invokeMethod(dialog, "onSerieCellClicked", Qt::DirectConnection,
+                                  Q_ARG(int, 0), Q_ARG(int, 0));
+        QDoubleSpinBox *weight = dialog->findChildren<QDoubleSpinBox *>().first();
+        weight->setValue(72.5);
+        if (QPushButton *update = findButton(dialog, QStringLiteral("Actualizar serie"))) {
+            update->click();
+        }
+        acceptNextMessageBox();
+        QPushButton *save = findButton(dialog, QStringLiteral("Guardar cambios"));
+        if (!save) {
+            save = findButton(dialog, QStringLiteral("Guardar entrenamiento"));
+        }
+        if (save) {
+            save->click();
+        }
+    });
+    edit->click();
+
+    const QVector<Entrenamiento> guardados = gestor.entrenamientos();
+    QCOMPARE(guardados.size(), 1);
+    QCOMPARE(guardados.first().series().first().pesoKg(), 72.5);
+
+    actionsWidget = history->cellWidget(0, 6);
+    QVERIFY(actionsWidget);
+    QPushButton *remove = findActionButton(actionsWidget, QStringLiteral("Eliminar"));
+    QVERIFY(remove);
+    acceptNextMessageBox();
+    remove->click();
+
+    QVERIFY(gestor.entrenamientos().isEmpty());
+    QCOMPARE(history->rowCount(), 1);
+    QVERIFY(history->item(0, 0)->text().contains(QStringLiteral("Sin entrenamientos")));
+}
+
+void ProgresoUiTest::dashboardUsaDatosReales()
+{
+    QTemporaryDir dir;
+    GestorProgreso gestor(dir.filePath(QStringLiteral("p.sqlite")), uniqueConnection());
+    DashboardWidget dashboard(&gestor);
+
+    const QList<StatCard *> cards = dashboard.findChildren<StatCard *>();
+    QCOMPARE(cards.size(), 3);
+    QCOMPARE(cards.at(2)->value(), QStringLiteral("0"));
+
+    QVERIFY(gestor.registrar(sesionParaUi(QDate(2026, 11, 5), QStringLiteral("1"),
+                                           QStringLiteral("Press de banca"), 60.0)));
+    QCOMPARE(cards.at(2)->value(), QStringLiteral("1"));
 }
 
 int main(int argc, char *argv[])

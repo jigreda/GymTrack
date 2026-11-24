@@ -2,27 +2,55 @@
 
 #include <QWidget>
 
+class QComboBox;
+class QDateEdit;
+class QTableWidget;
+
 namespace gymtrack {
+class LineChartWidget;
+class StatCard;
+
 namespace core {
+class GestorProgreso;
 class GymSession;
 }
 
-/* Pantalla 4: seguimiento visual de entrenamientos (módulo de Jaime). */
+/* Pantalla 4: historial real, filtros, estadísticas y evolución del progreso. */
 class ProgresoWidget : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit ProgresoWidget(core::GymSession *session, QWidget *parent = nullptr);
+    explicit ProgresoWidget(core::GymSession *session,
+                            core::GestorProgreso *manager = nullptr,
+                            QWidget *parent = nullptr);
 
 private slots:
     void openWorkoutDialog();
-    void applyFiltersDemo();
+    void applyFilters();
+    void clearFilters();
+    void reloadAll();
+    void editWorkout(int id);
+    void removeWorkout(int id);
 
 private:
     QWidget *buildContent();
+    void reloadHistory();
+    void reloadStats();
+    void reloadEvolution();
 
     core::GymSession *m_session = nullptr;
+    core::GestorProgreso *m_manager = nullptr;
+
+    QDateEdit *m_fromDate = nullptr;
+    QDateEdit *m_toDate = nullptr;
+    QComboBox *m_exerciseFilter = nullptr;
+    QTableWidget *m_historyTable = nullptr;
+    QTableWidget *m_evolutionTable = nullptr;
+    LineChartWidget *m_chart = nullptr;
+    StatCard *m_totalCard = nullptr;
+    StatCard *m_maxCard = nullptr;
+    StatCard *m_lastCard = nullptr;
 };
 
 } // namespace gymtrack

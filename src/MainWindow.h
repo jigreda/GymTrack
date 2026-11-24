@@ -10,6 +10,7 @@ class QLineEdit;
 
 namespace gymtrack {
 namespace core {
+class GestorProgreso;
 class GymSession;
 }
 class SidebarWidget;
@@ -36,6 +37,7 @@ private:
     void buildUi();
 
     gymtrack::core::GymSession *m_session = nullptr;
+    gymtrack::core::GestorProgreso *m_progressManager = nullptr;
     gymtrack::SidebarWidget *m_sidebar = nullptr;
     QStackedWidget *m_stack = nullptr;
     QLabel *m_screenTitle = nullptr;

@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include "Theme.h"
+#include "core/GestorProgreso.h"
 #include "core/GymSession.h"
 #include "core/TutorialPreferences.h"
 #include "components/SidebarWidget.h"
@@ -40,6 +41,8 @@ MainWindow::MainWindow(QWidget *parent)
     setMinimumSize(QSize(1100, 700));
     resize(QSize(1440, 900));
     m_session = new gymtrack::core::GymSession(this);
+    m_progressManager = new gymtrack::core::GestorProgreso(
+        gymtrack::database::DatabaseManager::defaultDatabasePath(), QString(), this);
     buildUi();
     m_stack->setCurrentIndex(0);
     updateTopBar(0);
@@ -136,10 +139,10 @@ void MainWindow::buildUi()
 
     // --- Stack de pantallas ---
     m_stack = new QStackedWidget(central);
-    m_stack->addWidget(new gymtrack::DashboardWidget(m_stack));
+    m_stack->addWidget(new gymtrack::DashboardWidget(m_progressManager, m_stack));
     m_stack->addWidget(new gymtrack::EjerciciosWidget(m_stack));
     m_stack->addWidget(new gymtrack::RutinasWidget(m_session, m_stack));
-    m_stack->addWidget(new gymtrack::ProgresoWidget(m_session, m_stack));
+    m_stack->addWidget(new gymtrack::ProgresoWidget(m_session, m_progressManager, m_stack));
 
     rightColumn->addWidget(topBar);
     rightColumn->addWidget(m_stack, 1);
@@ -186,7 +189,7 @@ void MainWindow::updateTopBar(int index)
         {"Inicio", "Panel general · datos demostrativos"},
         {"Ejercicios", "Catálogo de ejercicios · datos demostrativos"},
         {"Rutinas", "Organiza tus entrenamientos · datos demostrativos"},
-        {"Progreso", "Historial y evolución · datos demostrativos"},
+        {"Progreso", "Historial SQLite y evolución real"},
     };
 
     if (index < 0 || index >= 4) {
