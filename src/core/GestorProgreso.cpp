@@ -288,9 +288,17 @@ EstadisticasProgreso GestorProgreso::estadisticas(const FiltrosProgreso &filtros
 double GestorProgreso::pesoMaximo(const QString &ejercicioId,
                                   const FiltrosProgreso &filtros) const
 {
+    if (ejercicioId.isEmpty()) {
+        return 0.0;
+    }
     FiltrosProgreso aplicados = filtros;
     aplicados.ejercicioId = ejercicioId;
-    return estadisticas(aplicados).pesoMaximoGlobal();
+    for (const RegistroMaximo &registro : estadisticas(aplicados).maximos) {
+        if (registro.ejercicioId == ejercicioId) {
+            return registro.pesoMaxKg;
+        }
+    }
+    return 0.0;
 }
 
 QVector<PuntoEvolucion> GestorProgreso::evolucion(const QString &ejercicioId,
