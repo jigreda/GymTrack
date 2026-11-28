@@ -12,6 +12,46 @@ class DatabaseTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void workoutRoundTripAndSnapshots()
+    {
+        using namespace gymtrack::core;
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("workouts.sqlite"));
+        const QString id = QStringLiteral("session-1");
+        {
+            GymSession session(path);
+            const auto routine = RoutineCatalog::demoRoutines().first();
+            QVERIFY(session.upsertRoutine(routine));
+            Workout workout{id, QDate(2026, 11, 20), routine.id, {}, QStringLiteral("Primera"),
+                {{QStringLiteral("1"), {}, {{1, 10, 60000}, {2, 8, 62500}}},
+                 {QStringLiteral("push-02"), {}, {{1, 10, 40000}}}}};
+            QVERIFY2(session.upsertWorkout(workout), qPrintable(session.lastError()));
+            QCOMPARE(session.workouts().size(), 1);
+            QSignalSpy spy(&session, &GymSession::workoutsChanged);
+            auto invalid = workout;
+            invalid.exercises[0].sets.append({2, 5, 65000});
+            QVERIFY(!session.upsertWorkout(invalid));
+            QCOMPARE(spy.count(), 0);
+            QCOMPARE(session.findWorkout(id)->exercises[0].sets.size(), 2);
+            auto renamed = *session.findExercise(QStringLiteral("1"));
+            renamed.name = QStringLiteral("Nombre nuevo");
+            QVERIFY(session.upsertExercise(renamed));
+            QVERIFY(session.archiveExercise(renamed.id));
+            QVERIFY(session.removeRoutine(routine.id));
+        }
+        GymSession reopened(path);
+        const auto *stored = reopened.findWorkout(id);
+        QVERIFY(stored);
+        QCOMPARE(stored->routineName, QStringLiteral("Push"));
+        QCOMPARE(stored->exercises.first().exerciseName, QStringLiteral("Press de banca"));
+        QCOMPARE(stored->exercises.first().sets.last().weightGrams, qint64(62500));
+        auto edited = *stored;
+        edited.exercises.first().sets.first().reps = 9;
+        QVERIFY2(reopened.upsertWorkout(edited), qPrintable(reopened.lastError()));
+        QCOMPARE(reopened.findWorkout(id)->exercises.first().exerciseName, QStringLiteral("Press de banca"));
+        QVERIFY(reopened.removeWorkout(id));
+        QVERIFY(reopened.workouts().isEmpty());
+    }
     void catalogPersistsAndRollsBack()
     {
         using namespace gymtrack::core;

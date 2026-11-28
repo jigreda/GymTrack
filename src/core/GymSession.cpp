@@ -1,6 +1,7 @@
 #include "GymSession.h"
 #include "persistence/Database.h"
 #include "persistence/CatalogRepository.h"
+#include "persistence/WorkoutRepository.h"
 #include <algorithm>
 
 namespace gymtrack::core {
@@ -14,13 +15,46 @@ GymSession::GymSession(const QString &path, QObject *parent)
     : QObject(parent)
     , m_database(std::make_unique<persistence::Database>(path))
     , m_catalog(std::make_unique<persistence::CatalogRepository>(m_database->connection()))
+    , m_workoutRepository(std::make_unique<persistence::WorkoutRepository>(m_database->connection()))
 {
     m_catalog->seedExercises();
     m_exercises = m_catalog->exercises();
     m_routines = m_catalog->routines();
+    m_workouts = m_workoutRepository->all();
 }
 
 GymSession::~GymSession() = default;
+
+const Workout *GymSession::findWorkout(const QString &id) const
+{
+    for (const auto &workout : m_workouts) {
+        if (workout.id == id) return &workout;
+    }
+    return nullptr;
+}
+
+bool GymSession::upsertWorkout(const Workout &workout)
+{
+    const auto copy = workout;
+    try {
+        m_workoutRepository->save(copy);
+        m_workouts = m_workoutRepository->all();
+        m_error.clear();
+        emit workoutsChanged();
+        return true;
+    } catch (const std::exception &error) { return fail(error); }
+}
+
+bool GymSession::removeWorkout(const QString &id)
+{
+    try {
+        m_workoutRepository->remove(id);
+        m_workouts = m_workoutRepository->all();
+        m_error.clear();
+        emit workoutsChanged();
+        return true;
+    } catch (const std::exception &error) { return fail(error); }
+}
 
 bool GymSession::fail(const std::exception &error)
 {

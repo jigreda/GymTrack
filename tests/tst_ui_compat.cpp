@@ -9,6 +9,9 @@
 #include <QListWidget>
 #include "ejercicios/ExerciseDialog.h"
 #include "rutinas/RoutineDialogs.h"
+#include "progreso/WorkoutDialog.h"
+#include <QSpinBox>
+#include <QDoubleSpinBox>
 
 #include "components/SidebarWidget.h"
 #include "core/ExerciseCatalog.h"
@@ -25,6 +28,26 @@ class UiCompatibilityTest : public QObject
     Q_OBJECT
 
 private slots:
+    void workoutDraftSavesMultipleSets()
+    {
+        GymSession session;
+        WorkoutDialog dialog(&session);
+        auto *add = dialog.findChild<QPushButton *>(QStringLiteral("addWorkoutSet"));
+        auto *save = dialog.findChild<QPushButton *>(QStringLiteral("saveWorkout"));
+        auto *table = dialog.findChild<QTableWidget *>(QStringLiteral("workoutSets"));
+        QVERIFY(add && save && table);
+        add->click();
+        add->click();
+        QCOMPARE(table->rowCount(), 2);
+        QVERIFY(session.workouts().isEmpty());
+        qobject_cast<QSpinBox *>(table->cellWidget(0, 2))->setValue(12);
+        qobject_cast<QDoubleSpinBox *>(table->cellWidget(0, 3))->setValue(12.125);
+        save->click();
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        QCOMPARE(session.workouts().size(), 1);
+        QCOMPARE(session.workouts().first().exercises.first().sets.size(), 2);
+        QCOMPARE(session.workouts().first().exercises.first().sets.first().weightGrams, qint64(12125));
+    }
     void customCatalogFlowsIntoRoutineDialog()
     {
         QTemporaryDir directory;

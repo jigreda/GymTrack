@@ -25,6 +25,9 @@ set(GYMTRACK_CORE_SOURCES
     src/persistence/Sql.h
     src/persistence/CatalogRepository.h
     src/persistence/CatalogRepository.cpp
+    src/persistence/WorkoutRepository.h
+    src/persistence/WorkoutRepository.cpp
+    src/core/WorkoutModels.h
     src/core/TrainingTypes.h
     src/core/TrainingTypes.cpp
     src/core/ExerciseCatalog.h
