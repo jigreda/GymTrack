@@ -40,7 +40,7 @@ private slots:
         auto *table = progress.findChild<QTableWidget *>(QStringLiteral("progressHistory"));
         auto *count = dashboard.findChild<StatCard *>(QStringLiteral("dashboardWorkoutCount"));
         QVERIFY(table && count);
-        QCOMPARE(table->rowCount(), 3);
+        QCOMPARE(table->rowCount(), 1); // una sesión = una fila agrupada
         QCOMPARE(count->value(), QStringLiteral("1"));
         auto workout = session.workouts().first();
         auto routine = *session.findRoutine(workout.routineId);
@@ -48,7 +48,7 @@ private slots:
         routine.exercises.clear();
         QVERIFY(session.upsertRoutine(routine));
         QCOMPARE(session.workouts().first().routineName, QStringLiteral("Push"));
-        QCOMPARE(table->rowCount(), 3);
+        QCOMPARE(table->rowCount(), 1); // una sesión = una fila agrupada
         QVERIFY(session.removeRoutine(routine.id));
         WorkoutDialog edit(&session, nullptr, &workout);
         auto *sets = edit.findChild<QTableWidget *>(QStringLiteral("workoutSets"));

@@ -188,6 +188,104 @@ QVector<Exercise> RoutineBuilder::availableExercises(const Routine &routine,
     return result;
 }
 
+Routine RoutineBuilder::duplicateRoutine(const Routine &routine,
+                                         const QStringList &existingNames)
+{
+    Routine copy = routine;
+    copy.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+
+    const QString baseName = routine.name.trimmed();
+    QString candidate = baseName + QStringLiteral(" (copia)");
+    int suffix = 2;
+    while (existingNames.contains(candidate, Qt::CaseInsensitive)) {
+        candidate = baseName + QStringLiteral(" (copia %1)").arg(suffix++);
+    }
+    copy.name = candidate;
+
+    // QVector y QString tienen semántica de valor: la copia no comparte estado
+    // modificable con la rutina original (id, nombre y ejercicios incluidos).
+    copy.exercises.clear();
+    for (const RoutineExercise &item : routine.exercises) {
+        copy.exercises.append(item);
+    }
+    return copy;
+}
+
+bool RoutineBuilder::moveExercise(Routine &routine, const QString &exerciseId, int delta)
+{
+    const int index = indexOfExercise(routine, exerciseId);
+    if (index < 0 || delta == 0 || routine.exercises.size() < 2) {
+        return false;
+    }
+    const int target = qBound(0, index + delta, routine.exercises.size() - 1);
+    if (target == index) {
+        return false;
+    }
+    // Intercambio vecinal: conserva todos los parámetros de la configuración.
+    if (target > index) {
+        for (int i = index; i < target; ++i) {
+            qSwap(routine.exercises[i], routine.exercises[i + 1]);
+        }
+    } else {
+        for (int i = index; i > target; --i) {
+            qSwap(routine.exercises[i], routine.exercises[i - 1]);
+        }
+    }
+    return true;
+}
+
+bool RoutineBuilder::isMixedRoutine(const Routine &routine,
+                                    const QVector<Exercise> &catalog)
+{
+    QVector<TrainingCategory> categories;
+    for (const RoutineExercise &item : routine.exercises) {
+        const Exercise *exercise = ExerciseCatalog::findById(item.exerciseId, catalog);
+        if (!exercise || exercise->category == TrainingCategory::All
+            || categories.contains(exercise->category)) {
+            continue;
+        }
+        categories.append(exercise->category);
+    }
+    return categories.size() > 1;
+}
+
+RoutineSummary RoutineBuilder::summarizeRoutine(const Routine &routine,
+                                                const QVector<Exercise> &catalog)
+{
+    RoutineSummary summary;
+    summary.exerciseCount = routine.exercises.size();
+    for (const RoutineExercise &item : routine.exercises) {
+        summary.plannedSets += item.sets;
+    }
+
+    QVector<TrainingCategory> categories;
+    for (const RoutineExercise &item : routine.exercises) {
+        const Exercise *exercise = ExerciseCatalog::findById(item.exerciseId, catalog);
+        if (!exercise || exercise->category == TrainingCategory::All
+            || categories.contains(exercise->category)) {
+            continue;
+        }
+        categories.append(exercise->category);
+    }
+
+    if (categories.size() > 1) {
+        summary.categoryLabel = QStringLiteral("Mixta");
+    } else if (categories.size() == 1) {
+        summary.categoryLabel = categoryLabel(categories.first());
+    } else {
+        const TrainingCategory fallback = routine.category == TrainingCategory::All
+            ? TrainingCategory::FullBody
+            : routine.category;
+        summary.categoryLabel = categoryLabel(fallback);
+    }
+
+    const QString description = routine.description.trimmed();
+    summary.descriptionPreview = description.size() > 70
+        ? description.left(70) + QStringLiteral("…")
+        : description;
+    return summary;
+}
+
 QString RoutineBuilder::validationError(const Routine &routine)
 {
     if (routine.name.trimmed().isEmpty()) {

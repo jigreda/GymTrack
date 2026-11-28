@@ -66,6 +66,15 @@ struct TableActions {
 };
 TableActions makeTableActions(QWidget *parent = nullptr);
 
+/* Acciones de una sesión completa: desplegar detalle, editar y eliminar. */
+struct WorkoutTableActions {
+    QWidget *widget = nullptr;
+    QPushButton *detail = nullptr;
+    QPushButton *edit = nullptr;
+    QPushButton *remove = nullptr;
+};
+WorkoutTableActions makeWorkoutActions(QWidget *parent = nullptr);
+
 /* Etiqueta "DEMO" y separador horizontal reutilizables. */
 QLabel *demoBadge(QWidget *parent = nullptr);
 QFrame *divider(QWidget *parent = nullptr);
