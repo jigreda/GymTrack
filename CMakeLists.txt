@@ -28,6 +28,8 @@ set(GYMTRACK_CORE_SOURCES
     src/persistence/WorkoutRepository.h
     src/persistence/WorkoutRepository.cpp
     src/core/WorkoutModels.h
+    src/services/ProgressStatistics.h
+    src/services/ProgressStatistics.cpp
     src/core/TrainingTypes.h
     src/core/TrainingTypes.cpp
     src/core/ExerciseCatalog.h

@@ -1,207 +1,130 @@
 #include "DashboardWidget.h"
 
+#include "DashboardBanner.h"
 #include "LineChartWidget.h"
+#include "PersonalRecordsPanel.h"
 #include "RoutineCard.h"
 #include "StatCard.h"
 #include "StyledButton.h"
 #include "Theme.h"
-#include "DashboardBanner.h"
-#include "PersonalRecordsPanel.h"
+#include "core/GymSession.h"
+#include "services/ProgressStatistics.h"
 
-#include <QFrame>
-#include <QHBoxLayout>
-#include <QHeaderView>
 #include <QLabel>
 #include <QScrollArea>
 #include <QTableWidget>
-#include <QTableWidgetItem>
 #include <QVBoxLayout>
 
 namespace gymtrack {
 
-DashboardWidget::DashboardWidget(QWidget *parent)
-    : QWidget(parent)
+DashboardWidget::DashboardWidget(QWidget *parent) : DashboardWidget(nullptr, parent) {}
+
+DashboardWidget::DashboardWidget(core::GymSession *session, QWidget *parent)
+    : QWidget(parent), m_session(session)
 {
-    setObjectName(QStringLiteral("mainBackground"));
-
+    if (!m_session) m_session = new core::GymSession(this);
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(0, 0, 0, 0);
-
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-
     scroll->setWidget(buildContent());
     root->addWidget(scroll);
+    connect(m_session, &core::GymSession::workoutsChanged, this, &DashboardWidget::refresh);
+    connect(m_session, &core::GymSession::routinesChanged, this, &DashboardWidget::refresh);
+    connect(m_session, &core::GymSession::exercisesChanged, this, &DashboardWidget::refresh);
+    refresh();
 }
 
 QWidget *DashboardWidget::buildContent()
 {
-    auto *content = new QWidget();
-    content->setObjectName(QStringLiteral("mainBackground"));
-
+    auto *content = new QWidget;
     auto *layout = new QVBoxLayout(content);
     layout->setContentsMargins(28, 24, 28, 28);
     layout->setSpacing(20);
-
     layout->addWidget(new DashboardBanner(content));
-
-    // --- Tarjetas de estadísticas ---
-    auto *statsRow = new QHBoxLayout();
-    statsRow->setSpacing(16);
-    statsRow->addWidget(new StatCard(QStringLiteral("Ejercicios registrados"),
-                                     QStringLiteral("24"),
-                                     QStringLiteral("dumbbell"),
-                                     content,
-                                     QStringLiteral("red"),
-                                     QStringLiteral(":/images/stat-equipment.jpg"),
-                                     QStringLiteral("photo")), 1);
-    statsRow->addWidget(new StatCard(QStringLiteral("Rutinas creadas"),
-                                     QStringLiteral("4"),
-                                     QStringLiteral("calendar"),
-                                     content,
-                                     QStringLiteral("orange"),
-                                     QString(),
-                                     QStringLiteral("calendar")), 1);
-    statsRow->addWidget(new StatCard(QStringLiteral("Entrenamientos realizados"),
-                                     QStringLiteral("18"),
-                                     QStringLiteral("activity"),
-                                     content,
-                                     QStringLiteral("red"),
-                                     QStringLiteral(":/images/stat-weights.jpg"),
-                                     QStringLiteral("photo")), 1);
-    layout->addLayout(statsRow);
-
-    // --- Rutinas destacadas ---
-    auto *routinesTitleRow = new QHBoxLayout();
-    routinesTitleRow->setSpacing(12);
-    auto *routinesTitle = new QLabel(QStringLiteral("Rutinas destacadas"), content);
-    routinesTitle->setObjectName(QStringLiteral("sectionTitle"));
-    auto *routinesHint = new QLabel(QStringLiteral("Ejemplos visuales · sin datos reales"), content);
-    routinesHint->setObjectName(QStringLiteral("sectionSubtitle"));
-    auto *viewAll = new StyledButton(QStringLiteral("Ver todas"),
-                                     QStringLiteral("chevron-right"),
-                                     QStringLiteral("linkButton"),
-                                     content,
-                                     14);
-    connect(viewAll, &QPushButton::clicked, content, []() {
-        theme::showDemoNotice(nullptr,
-                              QStringLiteral("La vista completa de rutinas está en el módulo Rutinas."));
-    });
-    routinesTitleRow->addWidget(routinesTitle);
-    routinesTitleRow->addWidget(routinesHint);
-    routinesTitleRow->addStretch(1);
-    routinesTitleRow->addWidget(viewAll);
-    layout->addLayout(routinesTitleRow);
-
-    auto *routinesRow = new QHBoxLayout();
-    routinesRow->setSpacing(16);
-    auto *push = new RoutineCard(QStringLiteral("Push"),
-                                 QStringLiteral("Pecho · Hombros · Tríceps"),
-                                 QStringLiteral("dumbbell"),
-                                 content,
-                                 QStringLiteral("red"),
-                                 QStringLiteral(":/images/routine-push.jpg"));
-    push->setSelected(true);
-    routinesRow->addWidget(push, 1);
-    routinesRow->addWidget(new RoutineCard(QStringLiteral("Pull"),
-                                           QStringLiteral("Espalda · Bíceps"),
-                                           QStringLiteral("activity"),
-                                           content,
-                                           QStringLiteral("orange"),
-                                           QStringLiteral(":/images/routine-pull.jpg")), 1);
-    routinesRow->addWidget(new RoutineCard(QStringLiteral("Legs"),
-                                           QStringLiteral("Piernas"),
-                                           QStringLiteral("bolt"),
-                                           content,
-                                           QStringLiteral("red"),
-                                           QStringLiteral(":/images/routine-legs.jpg")), 1);
-    layout->addLayout(routinesRow);
-
-    // --- Evolución y récords personales ---
-    auto *chartPanel = new QFrame(content);
-    chartPanel->setObjectName(QStringLiteral("panel"));
-    auto *chartLayout = new QVBoxLayout(chartPanel);
-    chartLayout->setContentsMargins(18, 16, 18, 16);
-    chartLayout->setSpacing(10);
-
-    auto *chartHeader = new QHBoxLayout();
-    auto *chartTitle = new QLabel(QStringLiteral("Evolución de fuerza"), chartPanel);
-    chartTitle->setObjectName(QStringLiteral("panelTitle"));
-    auto *chartSubtitle = new QLabel(QStringLiteral("Valores ficticios · últimos 6 meses"), chartPanel);
-    chartSubtitle->setObjectName(QStringLiteral("mutedLabel"));
-    chartHeader->addWidget(chartTitle);
-    chartHeader->addWidget(chartSubtitle);
-    chartHeader->addStretch(1);
-    chartHeader->addWidget(theme::demoBadge(chartPanel));
-
-    auto *chart = new LineChartWidget(chartPanel);
-    chart->setLabels({QStringLiteral("ENE"), QStringLiteral("FEB"), QStringLiteral("MAR"),
-                      QStringLiteral("ABR"), QStringLiteral("MAY"), QStringLiteral("JUN")});
-    chart->setSeries({{QStringLiteral("Fuerza"),
-                       theme::color::red(),
-                       {62.0, 67.0, 64.0, 73.0, 78.0, 86.0}}});
-
-    chartLayout->addLayout(chartHeader);
-    chartLayout->addWidget(chart, 1);
-
-    auto *insightsRow = new QHBoxLayout();
-    insightsRow->setSpacing(16);
-    insightsRow->addWidget(chartPanel, 2);
-    insightsRow->addWidget(new PersonalRecordsPanel(content), 1);
-    layout->addLayout(insightsRow);
-
-    // --- Entrenamientos recientes ---
-    auto *tablePanel = new QFrame(content);
-    tablePanel->setObjectName(QStringLiteral("panel"));
-    auto *tableLayout = new QVBoxLayout(tablePanel);
-    tableLayout->setContentsMargins(18, 16, 18, 16);
-    tableLayout->setSpacing(12);
-
-    auto *tableHeader = new QHBoxLayout();
-    auto *tableTitle = new QLabel(QStringLiteral("Entrenamientos recientes"), tablePanel);
-    tableTitle->setObjectName(QStringLiteral("panelTitle"));
-    tableHeader->addWidget(tableTitle);
-    tableHeader->addStretch(1);
-    tableHeader->addWidget(theme::demoBadge(tablePanel));
-
-    auto *table = new QTableWidget(tablePanel);
-    theme::configureTable(table,
-                          {QStringLiteral("Fecha"), QStringLiteral("Rutina"),
-                           QStringLiteral("Ejercicio"), QStringLiteral("Peso"),
-                           QStringLiteral("Repeticiones"), QStringLiteral("Acciones")},
-                          38);
-    table->setRowCount(4);
-
-    const QString rows[4][5] = {
-        {"2026-11-14", "Push", "Press de banca", "60 kg", "10"},
-        {"2026-11-12", "Pull", "Dominadas", "—", "8"},
-        {"2026-11-10", "Legs", "Sentadilla", "80 kg", "12"},
-        {"2026-11-08", "Push", "Press inclinado", "40 kg", "10"},
-    };
-    for (int row = 0; row < 4; ++row) {
-        for (int column = 0; column < 5; ++column) {
-            table->setItem(row, column, new QTableWidgetItem(rows[row][column]));
-        }
-        const auto actions = theme::makeTableActions(table);
-        connect(actions.edit, &QPushButton::clicked, content, []() {
-            theme::showDemoNotice(nullptr, QStringLiteral("Editar registro: función pendiente."));
-        });
-        connect(actions.remove, &QPushButton::clicked, content, []() {
-            theme::showDemoNotice(nullptr, QStringLiteral("Eliminar registro: función pendiente."));
-        });
-        table->setCellWidget(row, 5, actions.widget);
-    }
-    table->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Fixed);
-    table->setColumnWidth(5, 100);
-    table->setMinimumHeight(216);
-
-    tableLayout->addLayout(tableHeader);
-    tableLayout->addWidget(table);
-    layout->addWidget(tablePanel);
-
-    layout->addStretch(1);
+    auto *stats = new QHBoxLayout;
+    m_exercises = new StatCard(QStringLiteral("Ejercicios activos"), QStringLiteral("0"),
+        QStringLiteral("dumbbell"), content, QStringLiteral("red"), QStringLiteral(":/images/stat-equipment.jpg"), QStringLiteral("photo"));
+    m_routines = new StatCard(QStringLiteral("Rutinas creadas"), QStringLiteral("0"),
+        QStringLiteral("calendar"), content, QStringLiteral("orange"));
+    m_workouts = new StatCard(QStringLiteral("Entrenamientos realizados"), QStringLiteral("0"),
+        QStringLiteral("activity"), content);
+    m_workouts->setObjectName(QStringLiteral("dashboardWorkoutCount"));
+    for (auto *card : {m_exercises, m_routines, m_workouts}) stats->addWidget(card, 1);
+    layout->addLayout(stats);
+    auto *title = new QLabel(QStringLiteral("Mis rutinas"), content);
+    title->setObjectName(QStringLiteral("sectionTitle"));
+    layout->addWidget(title);
+    auto *routinesButton = new StyledButton(QStringLiteral("Gestionar rutinas"), QStringLiteral("calendar"),
+        QStringLiteral("ghostButton"), content);
+    connect(routinesButton, &QPushButton::clicked, this, [this]() { emit screenRequested(2); });
+    layout->addWidget(routinesButton);
+    m_routineCards = new QHBoxLayout;
+    layout->addLayout(m_routineCards);
+    auto *insights = new QHBoxLayout;
+    m_chart = new LineChartWidget(content);
+    m_chart->setCaption(QStringLiteral("Volumen diario (kg × reps) · fechas registradas"));
+    m_records = new PersonalRecordsPanel(content);
+    insights->addWidget(m_chart, 2);
+    insights->addWidget(m_records, 1);
+    layout->addLayout(insights);
+    auto *recent = new QLabel(QStringLiteral("Entrenamientos recientes"), content);
+    recent->setObjectName(QStringLiteral("panelTitle"));
+    layout->addWidget(recent);
+    m_recent = new QTableWidget(content);
+    m_recent->setObjectName(QStringLiteral("dashboardRecent"));
+    theme::configureTable(m_recent, {QStringLiteral("Fecha"), QStringLiteral("Rutina"),
+        QStringLiteral("Ejercicios"), QStringLiteral("Series")}, 40);
+    m_recent->setMinimumHeight(210);
+    layout->addWidget(m_recent);
+    auto *progress = new StyledButton(QStringLiteral("Ver historial y registrar entrenamiento"),
+        QStringLiteral("activity"), QStringLiteral("primaryButton"), content);
+    connect(progress, &QPushButton::clicked, this, [this]() { emit screenRequested(3); });
+    layout->addWidget(progress);
+    layout->addStretch();
     return content;
+}
+
+void DashboardWidget::refresh()
+{
+    const auto &workouts = m_session->workouts();
+    const auto summary = services::summarize(workouts);
+    m_exercises->setValue(QString::number(m_session->filterExercises().size()));
+    m_routines->setValue(QString::number(m_session->routineCount()));
+    m_workouts->setValue(QString::number(summary.workoutCount));
+    while (auto *item = m_routineCards->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+    if (m_session->routines().isEmpty()) {
+        m_routineCards->addWidget(new QLabel(QStringLiteral("Crea una rutina o importa una plantilla desde Rutinas."), this));
+    }
+    int count = 0;
+    for (const auto &routine : m_session->routines()) {
+        if (++count > 3) break;
+        const auto appearance = core::RoutineCatalog::presentationFor(routine);
+        auto *card = new RoutineCard(routine.name, routine.description, appearance.iconKey,
+            this, appearance.accent, appearance.imagePath);
+        m_routineCards->addWidget(card, 1);
+        connect(card, &RoutineCard::clicked, this, [this]() { emit screenRequested(2); });
+    }
+    m_records->setRecords(summary.records);
+    QStringList labels;
+    QVector<double> values;
+    for (auto it = summary.volumePerDay.cbegin(); it != summary.volumePerDay.cend(); ++it) {
+        labels.append(it.key().toString(Qt::ISODate));
+        values.append(it.value() / 1000.0);
+    }
+    m_chart->setLabels(labels);
+    m_chart->setSeries({{QStringLiteral("Volumen"), theme::color::red(), values}});
+    m_recent->setRowCount(qMin(5, int(workouts.size())));
+    for (int row = 0; row < m_recent->rowCount(); ++row) {
+        const auto &workout = workouts[row];
+        int sets = 0;
+        for (const auto &exercise : workout.exercises) sets += exercise.sets.size();
+        const QStringList cells{workout.date.toString(Qt::ISODate), workout.routineName,
+            QString::number(workout.exercises.size()), QString::number(sets)};
+        for (int col = 0; col < cells.size(); ++col) m_recent->setItem(row, col, new QTableWidgetItem(cells[col]));
+    }
 }
 
 } // namespace gymtrack

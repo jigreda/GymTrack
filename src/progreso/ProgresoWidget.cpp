@@ -6,233 +6,192 @@
 #include "StyledButton.h"
 #include "Theme.h"
 #include "WorkoutDialog.h"
-#include "core/ExerciseCatalog.h"
 #include "core/GymSession.h"
+#include "services/ProgressStatistics.h"
 
 #include <QComboBox>
-#include <QDate>
 #include <QDateEdit>
-#include <QFrame>
-#include <QHBoxLayout>
 #include <QLabel>
-#include <QPushButton>
+#include <QMessageBox>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QTableWidget>
-#include <QTableWidgetItem>
 #include <QVBoxLayout>
 
 namespace gymtrack {
 
 ProgresoWidget::ProgresoWidget(core::GymSession *session, QWidget *parent)
-    : QWidget(parent)
-    , m_session(session)
+    : QWidget(parent), m_session(session)
 {
-    setObjectName(QStringLiteral("mainBackground"));
-
+    if (!m_session) m_session = new core::GymSession(this);
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(0, 0, 0, 0);
-
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidget(buildContent());
     root->addWidget(scroll);
+    connect(m_session, &core::GymSession::workoutsChanged, this, [this]() {
+        refreshExercises();
+        refresh();
+    });
+    connect(m_session, &core::GymSession::exercisesChanged, this, &ProgresoWidget::refreshExercises);
+    refreshExercises();
+    refresh();
 }
 
 QWidget *ProgresoWidget::buildContent()
 {
-    auto *content = new QWidget();
-    content->setObjectName(QStringLiteral("mainBackground"));
+    auto *content = new QWidget;
     auto *layout = new QVBoxLayout(content);
     layout->setContentsMargins(28, 24, 28, 28);
-    layout->setSpacing(20);
-
+    layout->setSpacing(18);
     auto *header = new SectionHeader(QStringLiteral("Mi progreso"),
-                                     QStringLiteral("Registra tus entrenamientos y analiza tu rendimiento"),
-                                     QStringLiteral("+ Registrar entrenamiento"),
-                                     QStringLiteral("plus"),
-                                     content);
+        QStringLiteral("Historial real · peso externo realizado, sin estimaciones de 1RM"),
+        QStringLiteral("+ Registrar entrenamiento"), QStringLiteral("plus"), content);
     connect(header->actionButton(), &QPushButton::clicked, this, &ProgresoWidget::openWorkoutDialog);
     layout->addWidget(header);
-
-    // --- Estadísticas ---
-    auto *statsRow = new QHBoxLayout();
-    statsRow->setSpacing(16);
-    statsRow->addWidget(new StatCard(QStringLiteral("Entrenamientos realizados"),
-                                     QStringLiteral("18"), QStringLiteral("activity"),
-                                     content, QStringLiteral("red"),
-                                     QStringLiteral(":/images/hero-gym.jpg"),
-                                     QStringLiteral("photo")), 1);
-    statsRow->addWidget(new StatCard(QStringLiteral("Peso máximo registrado"),
-                                     QStringLiteral("100 kg"), QStringLiteral("target"),
-                                     content, QStringLiteral("orange"),
-                                     QStringLiteral(":/images/stat-weights.jpg"),
-                                     QStringLiteral("photo")), 1);
-    statsRow->addWidget(new StatCard(QStringLiteral("Último entrenamiento"),
-                                     QStringLiteral("Push"), QStringLiteral("calendar"),
-                                     content, QStringLiteral("red"),
-                                     QString(), QStringLiteral("calendar")), 1);
-    layout->addLayout(statsRow);
-
-    // --- Filtros visuales ---
-    auto *filterPanel = new QFrame(content);
-    filterPanel->setObjectName(QStringLiteral("panel"));
-    auto *filterLayout = new QHBoxLayout(filterPanel);
-    filterLayout->setContentsMargins(16, 14, 16, 14);
-    filterLayout->setSpacing(12);
-
-    auto *fromDate = new QDateEdit(filterPanel);
-    fromDate->setObjectName(QStringLiteral("formDate"));
-    fromDate->setCalendarPopup(true);
-    fromDate->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
-    fromDate->setDate(QDate(2026, 1, 1));
-
-    auto *toDate = new QDateEdit(filterPanel);
-    toDate->setObjectName(QStringLiteral("formDate"));
-    toDate->setCalendarPopup(true);
-    toDate->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
-    toDate->setDate(QDate(2026, 12, 31));
-
-    auto *exerciseFilter = new QComboBox(filterPanel);
-    exerciseFilter->setObjectName(QStringLiteral("formCombo"));
-    exerciseFilter->addItem(QStringLiteral("Todos los ejercicios"));
-    exerciseFilter->addItems(core::ExerciseCatalog::names());
-
-    auto *applyButton = new StyledButton(QStringLiteral("Aplicar filtros"),
-                                         QStringLiteral("filter"), QStringLiteral("ghostButton"),
-                                         filterPanel, 16);
-    applyButton->setMinimumHeight(34);
-    connect(applyButton, &QPushButton::clicked, this, &ProgresoWidget::applyFiltersDemo);
-
-    auto *addLabel = new QLabel(QStringLiteral("Filtros visuales · sin consultas reales"), filterPanel);
-    addLabel->setObjectName(QStringLiteral("mutedLabel"));
-
-    filterLayout->addWidget(new QLabel(QStringLiteral("Desde"), filterPanel));
-    filterLayout->addWidget(fromDate);
-    filterLayout->addWidget(new QLabel(QStringLiteral("Hasta"), filterPanel));
-    filterLayout->addWidget(toDate);
-    filterLayout->addWidget(exerciseFilter, 1);
-    filterLayout->addWidget(applyButton);
-    filterLayout->addWidget(addLabel);
-    layout->addWidget(filterPanel);
-
-    // --- Historial ---
-    auto *historyPanel = new QFrame(content);
-    historyPanel->setObjectName(QStringLiteral("panel"));
-    auto *historyLayout = new QVBoxLayout(historyPanel);
-    historyLayout->setContentsMargins(18, 16, 18, 16);
-    historyLayout->setSpacing(12);
-
-    auto *historyHeader = new QHBoxLayout();
-    auto *historyTitle = new QLabel(QStringLiteral("Historial de entrenamientos"), historyPanel);
-    historyTitle->setObjectName(QStringLiteral("panelTitle"));
-    historyHeader->addWidget(historyTitle);
-    historyHeader->addStretch(1);
-    historyHeader->addWidget(theme::demoBadge(historyPanel));
-
-    auto *historyTable = new QTableWidget(historyPanel);
-    theme::configureTable(historyTable,
-                          {QStringLiteral("Fecha"), QStringLiteral("Rutina"),
-                           QStringLiteral("Ejercicio"), QStringLiteral("Series realizadas"),
-                           QStringLiteral("Repeticiones"), QStringLiteral("Peso"),
-                           QStringLiteral("Acciones")},
-                          38);
-    historyTable->setRowCount(4);
-
-    const QString rows[4][6] = {
-        {"2026-11-14", "Push", "Press de banca", "3", "10", "60 kg"},
-        {"2026-11-12", "Pull", "Dominadas", "4", "8", "—"},
-        {"2026-11-10", "Legs", "Sentadilla", "4", "10", "80 kg"},
-        {"2026-11-08", "Legs", "Peso muerto", "3", "6", "100 kg"},
-    };
-    for (int row = 0; row < 4; ++row) {
-        for (int column = 0; column < 6; ++column) {
-            historyTable->setItem(row, column, new QTableWidgetItem(rows[row][column]));
-        }
-        const auto actions = theme::makeTableActions(historyTable);
-        connect(actions.edit, &QPushButton::clicked, this, [this]() {
-            theme::showDemoNotice(this, QStringLiteral("Editar entrenamiento: pendiente."));
-        });
-        connect(actions.remove, &QPushButton::clicked, this, [this]() {
-            theme::showDemoNotice(this, QStringLiteral("Eliminar entrenamiento: pendiente."));
-        });
-        historyTable->setCellWidget(row, 6, actions.widget);
+    auto *filters = new QHBoxLayout;
+    m_from = new QDateEdit(QDate(1900, 1, 1), content);
+    m_from->setObjectName(QStringLiteral("progressFrom"));
+    m_to = new QDateEdit(QDate::currentDate(), content);
+    m_to->setObjectName(QStringLiteral("progressTo"));
+    for (auto *edit : {m_from, m_to}) {
+        edit->setCalendarPopup(true);
+        edit->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
     }
-    historyTable->setMinimumHeight(216);
-
-    historyLayout->addLayout(historyHeader);
-    historyLayout->addWidget(historyTable);
-    layout->addWidget(historyPanel);
-
-    // --- Evolución ---
-    auto *evolutionPanel = new QFrame(content);
-    evolutionPanel->setObjectName(QStringLiteral("panel"));
-    auto *evolutionLayout = new QVBoxLayout(evolutionPanel);
-    evolutionLayout->setContentsMargins(18, 16, 18, 16);
-    evolutionLayout->setSpacing(12);
-
-    auto *evolutionHeader = new QHBoxLayout();
-    auto *evolutionTitle = new QLabel(QStringLiteral("Evolución del entrenamiento"), evolutionPanel);
-    evolutionTitle->setObjectName(QStringLiteral("panelTitle"));
-    auto *evolutionHint = new QLabel(QStringLiteral("Peso máximo por ejercicio · datos ficticios"), evolutionPanel);
-    evolutionHint->setObjectName(QStringLiteral("mutedLabel"));
-    evolutionHeader->addWidget(evolutionTitle);
-    evolutionHeader->addWidget(evolutionHint);
-    evolutionHeader->addStretch(1);
-    evolutionHeader->addWidget(theme::demoBadge(evolutionPanel));
-
-    auto *evolutionRow = new QHBoxLayout();
-    evolutionRow->setSpacing(16);
-
-    auto *chart = new LineChartWidget(evolutionPanel);
-    chart->setLabels({QStringLiteral("ENE"), QStringLiteral("FEB"), QStringLiteral("MAR"),
-                      QStringLiteral("ABR"), QStringLiteral("MAY"), QStringLiteral("JUN"),
-                      QStringLiteral("JUL"), QStringLiteral("AGO")});
-    chart->setSeries({{QStringLiteral("Peso máximo"),
-                       theme::color::red(),
-                       {55.0, 61.0, 60.0, 70.0, 76.0, 84.0, 92.0, 100.0}}});
-    chart->setMinimumWidth(360);
-
-    auto *evolutionTable = new QTableWidget(evolutionPanel);
-    theme::configureTable(evolutionTable,
-                          {QStringLiteral("Fecha"), QStringLiteral("Ejercicio"),
-                           QStringLiteral("Peso máximo")},
-                          36);
-    evolutionTable->setRowCount(4);
-    const QString evolutionRows[4][3] = {
-        {"2026-05-10", "Press de banca", "70 kg"},
-        {"2026-06-15", "Press de banca", "80 kg"},
-        {"2026-07-20", "Sentadilla", "90 kg"},
-        {"2026-08-25", "Peso muerto", "100 kg"},
+    m_exerciseCombo = new QComboBox(content);
+    m_exerciseCombo->setObjectName(QStringLiteral("progressExercise"));
+    auto *apply = new StyledButton(QStringLiteral("Aplicar filtros"), QStringLiteral("filter"),
+        QStringLiteral("ghostButton"), content);
+    filters->addWidget(new QLabel(QStringLiteral("Desde"), content));
+    filters->addWidget(m_from);
+    filters->addWidget(new QLabel(QStringLiteral("Hasta"), content));
+    filters->addWidget(m_to);
+    filters->addWidget(m_exerciseCombo, 1);
+    filters->addWidget(apply);
+    layout->addLayout(filters);
+    connect(apply, &QPushButton::clicked, this, &ProgresoWidget::refresh);
+    connect(m_exerciseCombo, &QComboBox::currentIndexChanged, this, &ProgresoWidget::refresh);
+    connect(m_from, &QDateEdit::dateChanged, this, &ProgresoWidget::refresh);
+    connect(m_to, &QDateEdit::dateChanged, this, &ProgresoWidget::refresh);
+    m_hint = new QLabel(content);
+    m_hint->setObjectName(QStringLiteral("progressHint"));
+    m_hint->setWordWrap(true);
+    layout->addWidget(m_hint);
+    auto *stats = new QHBoxLayout;
+    m_count = new StatCard(QStringLiteral("Entrenamientos"), QStringLiteral("0"), QStringLiteral("activity"), content);
+    m_count->setObjectName(QStringLiteral("progressCount"));
+    m_max = new StatCard(QStringLiteral("Peso máximo realizado"), QStringLiteral("—"), QStringLiteral("target"), content);
+    m_volume = new StatCard(QStringLiteral("Volumen (kg × reps)"), QStringLiteral("0"), QStringLiteral("dumbbell"), content);
+    m_days = new StatCard(QStringLiteral("Días entrenados"), QStringLiteral("0"), QStringLiteral("calendar"), content);
+    for (auto *card : {m_count, m_max, m_volume, m_days}) stats->addWidget(card, 1);
+    layout->addLayout(stats);
+    auto addTable = [&](const QString &title, const QStringList &columns, const QString &name) {
+        auto *label = new QLabel(title, content);
+        label->setObjectName(QStringLiteral("panelTitle"));
+        layout->addWidget(label);
+        auto *table = new QTableWidget(content);
+        table->setObjectName(name);
+        theme::configureTable(table, columns, 40);
+        table->setMinimumHeight(200);
+        layout->addWidget(table);
+        return table;
     };
-    for (int row = 0; row < 4; ++row) {
-        for (int column = 0; column < 3; ++column) {
-            evolutionTable->setItem(row, column, new QTableWidgetItem(evolutionRows[row][column]));
-        }
-    }
-    evolutionTable->setMinimumWidth(300);
-
-    evolutionRow->addWidget(chart, 3);
-    evolutionRow->addWidget(evolutionTable, 2);
-
-    evolutionLayout->addLayout(evolutionHeader);
-    evolutionLayout->addLayout(evolutionRow, 1);
-    layout->addWidget(evolutionPanel);
-    layout->addStretch(1);
-
+    m_history = addTable(QStringLiteral("Historial · una fila por serie"),
+        {QStringLiteral("Fecha"), QStringLiteral("Rutina"), QStringLiteral("Ejercicio"),
+         QStringLiteral("Serie"), QStringLiteral("Reps"), QStringLiteral("Peso"), QStringLiteral("Entrenamiento")},
+        QStringLiteral("progressHistory"));
+    m_chart = new LineChartWidget(content);
+    layout->addWidget(m_chart);
+    m_records = addTable(QStringLiteral("Máximos por ejercicio · período seleccionado"),
+        {QStringLiteral("Ejercicio"), QStringLiteral("Peso máximo"), QStringLiteral("Fecha")}, QStringLiteral("progressRecords"));
+    m_frequency = addTable(QStringLiteral("Frecuencia de entrenamiento"),
+        {QStringLiteral("Fecha"), QStringLiteral("Sesiones")}, QStringLiteral("progressFrequency"));
     return content;
+}
+
+void ProgresoWidget::refreshExercises()
+{
+    const QString selected = m_exerciseCombo->currentData().toString();
+    const QSignalBlocker blocker(m_exerciseCombo);
+    m_exerciseCombo->clear();
+    m_exerciseCombo->addItem(QStringLiteral("Todos los ejercicios"), QString());
+    // Incluir archivados para poder consultar todo el historial.
+    for (const auto &exercise : m_session->exercises()) {
+        m_exerciseCombo->addItem(exercise.name + (exercise.archived ? QStringLiteral(" (archivado)") : QString()), exercise.id);
+    }
+    const int index = m_exerciseCombo->findData(selected);
+    m_exerciseCombo->setCurrentIndex(index < 0 ? 0 : index);
+}
+
+void ProgresoWidget::refresh()
+{
+    const QString selected = m_exerciseCombo->currentData().toString();
+    const auto workouts = services::filterWorkouts(m_session->workouts(), {m_from->date(), m_to->date(), selected});
+    const auto summary = services::summarize(workouts);
+    m_count->setValue(QString::number(summary.workoutCount));
+    m_max->setValue(summary.workoutCount ? QStringLiteral("%1 kg").arg(summary.maximumWeightGrams / 1000.0, 0, 'f', 3) : QStringLiteral("—"));
+    m_volume->setValue(QString::number(summary.volumeGramReps / 1000.0, 'f', 3));
+    m_days->setValue(QString::number(summary.sessionsPerDay.size()));
+    m_hint->setText(m_from->date() > m_to->date() ? QStringLiteral("La fecha inicial debe ser anterior o igual a la final.")
+        : workouts.isEmpty() ? QStringLiteral("Sin registros en este período. Registra un entrenamiento o cambia los filtros.")
+        : QStringLiteral("Rutina más utilizada: %1. Editar/eliminar afecta al entrenamiento completo.").arg(summary.mostUsedRoutine));
+    m_history->setRowCount(0);
+    for (const auto &workout : workouts) {
+        for (const auto &exercise : workout.exercises) {
+            for (const auto &set : exercise.sets) {
+                const int row = m_history->rowCount();
+                m_history->insertRow(row);
+                const QStringList values{workout.date.toString(Qt::ISODate), workout.routineName,
+                    exercise.exerciseName, QString::number(set.number), QString::number(set.reps),
+                    QStringLiteral("%1 kg").arg(set.weightGrams / 1000.0, 0, 'f', 3)};
+                for (int col = 0; col < values.size(); ++col) m_history->setItem(row, col, new QTableWidgetItem(values[col]));
+                const auto actions = theme::makeTableActions(m_history);
+                connect(actions.edit, &QPushButton::clicked, this, [this, id = workout.id]() {
+                    const auto *stored = m_session->findWorkout(id);
+                    if (!stored) return;
+                    WorkoutDialog dialog(m_session, this, stored);
+                    dialog.exec();
+                });
+                connect(actions.remove, &QPushButton::clicked, this, [this, id = workout.id]() {
+                    if (QMessageBox::question(this, QStringLiteral("Eliminar entrenamiento"),
+                        QStringLiteral("¿Eliminar permanentemente este entrenamiento y todas sus series?"),
+                        QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+                    if (!m_session->removeWorkout(id)) QMessageBox::warning(this, QStringLiteral("No se pudo eliminar"), m_session->lastError());
+                });
+                m_history->setCellWidget(row, 6, actions.widget);
+            }
+        }
+    }
+    m_records->setRowCount(summary.records.size());
+    int row = 0;
+    for (const auto &record : summary.records) {
+        m_records->setItem(row, 0, new QTableWidgetItem(record.name));
+        m_records->setItem(row, 1, new QTableWidgetItem(QStringLiteral("%1 kg").arg(record.weightGrams / 1000.0, 0, 'f', 3)));
+        m_records->setItem(row++, 2, new QTableWidgetItem(record.date.toString(Qt::ISODate)));
+    }
+    m_frequency->setRowCount(summary.sessionsPerDay.size());
+    row = 0;
+    for (auto it = summary.sessionsPerDay.cbegin(); it != summary.sessionsPerDay.cend(); ++it) {
+        m_frequency->setItem(row, 0, new QTableWidgetItem(it.key().toString(Qt::ISODate)));
+        m_frequency->setItem(row++, 1, new QTableWidgetItem(QString::number(it.value())));
+    }
+    const auto points = selected.isEmpty() ? summary.volumePerDay : summary.weightPerExercise.value(selected);
+    QStringList labels;
+    QVector<double> values;
+    for (auto it = points.cbegin(); it != points.cend(); ++it) {
+        labels.append(it.key().toString(Qt::ISODate));
+        values.append(it.value() / 1000.0);
+    }
+    const QString title = selected.isEmpty() ? QStringLiteral("Volumen diario (kg × reps)") : QStringLiteral("Peso máximo diario (kg)");
+    m_chart->setLabels(labels);
+    m_chart->setSeries({{title, theme::color::red(), values}});
+    m_chart->setCaption(title + QStringLiteral(" · fechas registradas"));
 }
 
 void ProgresoWidget::openWorkoutDialog()
 {
     WorkoutDialog dialog(m_session, this);
     dialog.exec();
-}
-
-void ProgresoWidget::applyFiltersDemo()
-{
-    theme::showDemoNotice(this,
-                          QStringLiteral("Los filtros son visuales: no se realizó ninguna consulta."));
 }
 
 } // namespace gymtrack

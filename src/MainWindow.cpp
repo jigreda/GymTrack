@@ -137,7 +137,9 @@ void MainWindow::buildUi()
 
     // --- Stack de pantallas ---
     m_stack = new QStackedWidget(central);
-    m_stack->addWidget(new gymtrack::DashboardWidget(m_stack));
+    auto *dashboard = new gymtrack::DashboardWidget(m_session, m_stack);
+    connect(dashboard, &gymtrack::DashboardWidget::screenRequested, this, &MainWindow::showScreen);
+    m_stack->addWidget(dashboard);
     m_stack->addWidget(new gymtrack::EjerciciosWidget(m_session, m_stack));
     m_stack->addWidget(new gymtrack::RutinasWidget(m_session, m_stack));
     m_stack->addWidget(new gymtrack::ProgresoWidget(m_session, m_stack));

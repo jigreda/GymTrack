@@ -12,6 +12,9 @@
 #include "progreso/WorkoutDialog.h"
 #include <QSpinBox>
 #include <QDoubleSpinBox>
+#include <QDateEdit>
+#include "dashboard/DashboardWidget.h"
+#include "components/StatCard.h"
 
 #include "components/SidebarWidget.h"
 #include "core/ExerciseCatalog.h"
@@ -28,6 +31,33 @@ class UiCompatibilityTest : public QObject
     Q_OBJECT
 
 private slots:
+    void historyAndDashboardRefreshFromRealData()
+    {
+        GymSession session;
+        ProgresoWidget progress(&session);
+        DashboardWidget dashboard(&session, nullptr);
+        auto *history = progress.findChild<QTableWidget *>(QStringLiteral("progressHistory"));
+        auto *recent = dashboard.findChild<QTableWidget *>(QStringLiteral("dashboardRecent"));
+        auto *count = dashboard.findChild<StatCard *>(QStringLiteral("dashboardWorkoutCount"));
+        QVERIFY(history && recent && count);
+        QCOMPARE(history->rowCount(), 0);
+        QCOMPARE(recent->rowCount(), 0);
+        QCOMPARE(count->value(), QStringLiteral("0"));
+        Workout workout{QStringLiteral("live"), QDate::currentDate(), {}, {}, {},
+            {{QStringLiteral("1"), {}, {{1, 10, 60000}, {2, 8, 62500}}}}};
+        QVERIFY2(session.upsertWorkout(workout), qPrintable(session.lastError()));
+        QCOMPARE(history->rowCount(), 2);
+        QCOMPARE(recent->rowCount(), 1);
+        QCOMPARE(count->value(), QStringLiteral("1"));
+        auto *exercise = progress.findChild<QComboBox *>(QStringLiteral("progressExercise"));
+        exercise->setCurrentIndex(exercise->findData(QStringLiteral("2")));
+        QCOMPARE(history->rowCount(), 0);
+        exercise->setCurrentIndex(0);
+        QCOMPARE(history->rowCount(), 2);
+        QVERIFY(session.removeWorkout(workout.id));
+        QCOMPARE(history->rowCount(), 0);
+        QCOMPARE(count->value(), QStringLiteral("0"));
+    }
     void workoutDraftSavesMultipleSets()
     {
         GymSession session;
