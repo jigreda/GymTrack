@@ -81,7 +81,7 @@ void MainWindow::buildUi()
     titleColumn->setSpacing(2);
     m_screenTitle = new QLabel(QStringLiteral("Inicio"), topBar);
     m_screenTitle->setObjectName(QStringLiteral("topbarTitle"));
-    m_screenSubtitle = new QLabel(QStringLiteral("Panel general · datos demostrativos"), topBar);
+    m_screenSubtitle = new QLabel(QStringLiteral("Panel general · perfil local"), topBar);
     m_screenSubtitle->setObjectName(QStringLiteral("topbarSubtitle"));
     titleColumn->addWidget(m_screenTitle);
     titleColumn->addWidget(m_screenSubtitle);

@@ -96,6 +96,15 @@ void CatalogRepository::saveRoutine(const Routine &routine)
         throw std::runtime_error(error.isEmpty() ? "La rutina necesita un identificador." : error.toStdString());
     }
     Transaction transaction(m_db);
+    auto current = sql(m_db, QStringLiteral("SELECT archived FROM routines WHERE id=?"), {routine.id});
+    if (current.next() && current.value(0).toBool()) {
+        throw std::runtime_error("La rutina está archivada. Crea una rutina nueva para volver a utilizarla.");
+    }
+    current.finish();
+    QSet<QString> previousExercises;
+    auto previous = sql(m_db, QStringLiteral("SELECT exercise_id FROM routine_exercises WHERE routine_id=?"), {routine.id});
+    while (previous.next()) previousExercises.insert(previous.value(0).toString());
+    previous.finish();
     sql(m_db, QStringLiteral(
         "INSERT INTO routines(id,user_id,name,description,category) VALUES(?,1,?,?,?) "
         "ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,category=excluded.category"),
@@ -108,9 +117,10 @@ void CatalogRepository::saveRoutine(const Routine &routine)
         if (!std::isfinite(item.weightKg) || item.weightKg < 0 || item.weightKg > 500) {
             throw std::runtime_error("El peso objetivo debe estar entre 0 y 500 kg.");
         }
-        auto exercise = sql(m_db, QStringLiteral("SELECT category FROM exercises WHERE id=?"), {item.exerciseId});
+        auto exercise = sql(m_db, QStringLiteral("SELECT category,archived FROM exercises WHERE id=?"), {item.exerciseId});
         if (!exercise.next() || (routine.category != TrainingCategory::FullBody
-            && exercise.value(0).toString() != categoryKey(routine.category))) {
+            && exercise.value(0).toString() != categoryKey(routine.category))
+            || (exercise.value(1).toBool() && !previousExercises.contains(item.exerciseId))) {
             throw std::runtime_error("Hay ejercicios inexistentes o incompatibles con la categoría.");
         }
         exercise.finish();

@@ -38,7 +38,7 @@ QString configSummary(const core::RoutineExercise &config, const QVector<core::E
             .arg(exerciseDisplayName(config.exerciseId, catalog))
             .arg(config.sets)
             .arg(config.reps)
-            .arg(config.weightKg, 0, 'f', 0);
+            .arg(config.weightKg, 0, 'f', 3);
 }
 
 } // namespace
@@ -134,8 +134,9 @@ void RoutineDialog::buildUi(bool editing)
     categoryRow->setSpacing(8);
     for (core::TrainingCategory category : {core::TrainingCategory::Push,
                                             core::TrainingCategory::Pull,
-                                            core::TrainingCategory::Legs}) {
-        const int id = core::filterIndexFromCategory(category);
+                                            core::TrainingCategory::Legs,
+                                            core::TrainingCategory::FullBody}) {
+        const int id = category == core::TrainingCategory::FullBody ? 4 : core::filterIndexFromCategory(category);
         auto *chip = new QPushButton(core::categoryLabel(category), availablePanel);
         chip->setObjectName(QStringLiteral("filterChip"));
         chip->setCheckable(true);
@@ -205,7 +206,7 @@ void RoutineDialog::buildUi(bool editing)
     m_weightSpin->setObjectName(QStringLiteral("formSpin"));
     m_weightSpin->setRange(0.0, 500.0);
     m_weightSpin->setSingleStep(2.5);
-    m_weightSpin->setDecimals(1);
+    m_weightSpin->setDecimals(3);
     m_weightSpin->setSuffix(QStringLiteral(" kg"));
 
     auto *setsLabel = new QLabel(QStringLiteral("Series"), selectedPanel);
@@ -287,8 +288,9 @@ void RoutineDialog::buildUi(bool editing)
 
 void RoutineDialog::changeCategory(int id)
 {
-    const core::TrainingCategory newCategory = core::categoryFromFilterIndex(id);
-    if (!core::isPplCategory(newCategory) || newCategory == m_working.category) {
+    const core::TrainingCategory newCategory = id == 4 ? core::TrainingCategory::FullBody : core::categoryFromFilterIndex(id);
+    if ((!core::isPplCategory(newCategory) && newCategory != core::TrainingCategory::FullBody)
+        || newCategory == m_working.category) {
         return;
     }
 
@@ -296,7 +298,7 @@ void RoutineDialog::changeCategory(int id)
     bool removedAny = false;
     for (const core::RoutineExercise &item : m_working.exercises) {
         const core::Exercise *exercise = core::ExerciseCatalog::findById(item.exerciseId, m_catalog);
-        if (exercise && exercise->category != newCategory) {
+        if (exercise && newCategory != core::TrainingCategory::FullBody && exercise->category != newCategory) {
             removedAny = true;
             continue;
         }
@@ -312,7 +314,8 @@ void RoutineDialog::changeCategory(int id)
         question.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
         question.setDefaultButton(QMessageBox::No);
         if (question.exec() != QMessageBox::Yes) {
-            const int previousId = core::filterIndexFromCategory(m_working.category);
+            const int previousId = m_working.category == core::TrainingCategory::FullBody ? 4
+                : core::filterIndexFromCategory(m_working.category);
             if (QAbstractButton *button = m_categoryGroup->button(previousId)) {
                 button->setChecked(true);
             }
@@ -559,7 +562,7 @@ void ExerciseConfigDialog::buildUi()
     m_weightSpin->setObjectName(QStringLiteral("formSpin"));
     m_weightSpin->setRange(0.0, 500.0);
     m_weightSpin->setSingleStep(2.5);
-    m_weightSpin->setDecimals(1);
+    m_weightSpin->setDecimals(3);
     m_weightSpin->setValue(m_existing ? m_existing->weightKg : 40.0);
     m_weightSpin->setSuffix(QStringLiteral(" kg"));
 

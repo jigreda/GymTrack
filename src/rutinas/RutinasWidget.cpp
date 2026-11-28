@@ -261,7 +261,7 @@ void RutinasWidget::refreshDetail(int index)
         m_detailTable->setItem(row, 2, new QTableWidgetItem(QString::number(config.sets)));
         m_detailTable->setItem(row, 3, new QTableWidgetItem(QString::number(config.reps)));
         m_detailTable->setItem(row, 4, new QTableWidgetItem(
-            QStringLiteral("%1 kg").arg(config.weightKg, 0, 'f', 0)));
+            QStringLiteral("%1 kg").arg(config.weightKg, 0, 'f', 3)));
         m_detailTable->item(row, 0)->setData(Qt::UserRole, config.exerciseId);
 
         const auto actions = theme::makeTableActions(m_detailTable);

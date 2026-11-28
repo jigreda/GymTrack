@@ -84,6 +84,12 @@ private slots:
         QVERIFY(reopened.archiveExercise(QStringLiteral("custom")));
         QCOMPARE(reopened.filterExercises().size(), size);
         QCOMPARE(reopened.findRoutine(id)->exercises.size(), 1);
+        // Mantener una referencia archivada existente es válido, agregar otra no.
+        const auto kept = *reopened.findRoutine(id);
+        QVERIFY(reopened.upsertRoutine(kept));
+        auto newRoutine = kept;
+        newRoutine.id = QStringLiteral("another");
+        QVERIFY(!reopened.upsertRoutine(newRoutine));
         const auto active = reopened.filterExercises();
         Routine personal = RoutineBuilder::createEmpty(QStringLiteral("Manual"), {}, TrainingCategory::Push);
         QVERIFY(!RoutineBuilder::canAdd(personal, QStringLiteral("custom"), reopened.exercises()));
@@ -91,6 +97,7 @@ private slots:
         QVERIFY(!active.isEmpty());
         QVERIFY(reopened.removeRoutine(id));
         QVERIFY(!reopened.findRoutine(id));
+        QVERIFY(!reopened.upsertRoutine(kept));
     }
     void schemaAndReopen()
     {

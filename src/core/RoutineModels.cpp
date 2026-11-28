@@ -197,7 +197,7 @@ QString RoutineBuilder::validationError(const Routine &routine)
         && routine.category != TrainingCategory::Pull
         && routine.category != TrainingCategory::Legs
         && routine.category != TrainingCategory::FullBody) {
-        return QStringLiteral("Selecciona una categoría Push, Pull o Legs.");
+        return QStringLiteral("Selecciona una categoría Push, Pull, Legs o Full Body.");
     }
     return {};
 }

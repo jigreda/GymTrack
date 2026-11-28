@@ -145,7 +145,7 @@ QWidget *EjerciciosWidget::buildContent()
     auto *tableHeader = new QHBoxLayout();
     m_tableTitle = new QLabel(QStringLiteral("Ejercicios"), tablePanel);
     m_tableTitle->setObjectName(QStringLiteral("panelTitle"));
-    m_filterHint = new QLabel(QStringLiteral("Filtros activos · catálogo de demostración"), tablePanel);
+    m_filterHint = new QLabel(QStringLiteral("Filtros activos · catálogo local"), tablePanel);
     m_filterHint->setObjectName(QStringLiteral("mutedLabel"));
     tableHeader->addWidget(m_tableTitle);
     tableHeader->addWidget(m_filterHint);

@@ -10,6 +10,7 @@
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QSignalBlocker>
 #include <QSpinBox>
@@ -30,6 +31,7 @@ WorkoutDialog::WorkoutDialog(core::GymSession *session, QWidget *parent, const c
     resize(760, 760);
     buildUi();
     updateExerciseCombo();
+    m_previousRoutineIndex = m_routineCombo->currentIndex();
     for (const auto &exercise : m_workout.exercises) {
         for (const auto &set : exercise.sets) appendRow(exercise.exerciseId, exercise.exerciseName, set);
     }
@@ -134,7 +136,14 @@ void WorkoutDialog::buildUi()
         if (m_setsTable->currentRow() >= 0) m_setsTable->removeRow(m_setsTable->currentRow());
     });
     connect(m_routineCombo, &QComboBox::currentIndexChanged, this, [this]() {
-        // Cambiar de rutina descarta las series del borrador, nunca datos guardados.
+        if (m_setsTable->rowCount() && QMessageBox::question(this,
+            QStringLiteral("Cambiar rutina"), QStringLiteral("¿Descartar las series del borrador y cambiar de rutina?"),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) {
+            const QSignalBlocker blocker(m_routineCombo);
+            m_routineCombo->setCurrentIndex(m_previousRoutineIndex);
+            return;
+        }
+        m_previousRoutineIndex = m_routineCombo->currentIndex();
         m_setsTable->setRowCount(0);
         updateExerciseCombo();
     });
@@ -202,6 +211,13 @@ void WorkoutDialog::appendRow(const QString &id, const QString &name, const core
 void WorkoutDialog::addSet()
 {
     if (selectedExerciseId().isEmpty()) return;
+    for (int row = 0; row < m_setsTable->rowCount(); ++row) {
+        if (m_setsTable->item(row, 0)->data(Qt::UserRole).toString() == selectedExerciseId()
+            && qobject_cast<QSpinBox *>(m_setsTable->cellWidget(row, 1))->value() == m_setSpin->value()) {
+            m_hintLabel->setText(QStringLiteral("Ese número de serie ya existe para el ejercicio. Edita la fila o elige otro número."));
+            return;
+        }
+    }
     appendRow(selectedExerciseId(), m_exerciseCombo->currentText(),
         {m_setSpin->value(), m_repsSpin->value(), qRound64(m_weightSpin->value() * 1000)});
     m_setSpin->setValue(m_setSpin->value() + 1);

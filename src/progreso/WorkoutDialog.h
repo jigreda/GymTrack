@@ -39,6 +39,7 @@ private:
     void saveWorkout();
     core::Workout m_workout;
     bool m_editing = false;
+    int m_previousRoutineIndex = 0;
     QTableWidget *m_setsTable = nullptr;
     QPlainTextEdit *m_notesEdit = nullptr;
 
