@@ -46,14 +46,14 @@ private slots:
         Workout workout{QStringLiteral("live"), QDate::currentDate(), {}, {}, {},
             {{QStringLiteral("1"), {}, {{1, 10, 60000}, {2, 8, 62500}}}}};
         QVERIFY2(session.upsertWorkout(workout), qPrintable(session.lastError()));
-        QCOMPARE(history->rowCount(), 2);
+        QCOMPARE(history->rowCount(), 1); // historial agrupado: una sesión, una fila
         QCOMPARE(recent->rowCount(), 1);
         QCOMPARE(count->value(), QStringLiteral("1"));
         auto *exercise = progress.findChild<QComboBox *>(QStringLiteral("progressExercise"));
         exercise->setCurrentIndex(exercise->findData(QStringLiteral("2")));
         QCOMPARE(history->rowCount(), 0);
         exercise->setCurrentIndex(0);
-        QCOMPARE(history->rowCount(), 2);
+        QCOMPARE(history->rowCount(), 1);
         QVERIFY(session.removeWorkout(workout.id));
         QCOMPARE(history->rowCount(), 0);
         QCOMPARE(count->value(), QStringLiteral("0"));
