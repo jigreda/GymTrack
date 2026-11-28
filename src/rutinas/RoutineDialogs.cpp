@@ -6,6 +6,7 @@
 
 #include <QAbstractButton>
 #include <QButtonGroup>
+#include <cmath>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -466,12 +467,44 @@ void RoutineDialog::removeSelectedExercise()
                                 .arg(exerciseDisplayName(id, m_catalog)));
 }
 
+QString RoutineDialog::parameterValidationError() const
+{
+    for (const core::RoutineExercise &item : m_working.exercises) {
+        const QString name = exerciseDisplayName(item.exerciseId, m_catalog);
+        if (item.sets < 1 || item.sets > 10) {
+            return QStringLiteral("Series inválidas en %1: usa un valor entre 1 y 10.")
+                .arg(name);
+        }
+        if (item.reps < 1 || item.reps > 50) {
+            return QStringLiteral("Repeticiones inválidas en %1: usa un valor entre 1 y 50.")
+                .arg(name);
+        }
+        if (!std::isfinite(item.weightKg) || item.weightKg < 0.0 || item.weightKg > 500.0) {
+            return QStringLiteral("Peso inválido en %1: usa un valor entre 0 y 500 kg.")
+                .arg(name);
+        }
+    }
+    if ((m_setsSpin && (m_setsSpin->value() < 1 || m_setsSpin->value() > 10))
+        || (m_repsSpin && (m_repsSpin->value() < 1 || m_repsSpin->value() > 50))
+        || (m_weightSpin && (!std::isfinite(m_weightSpin->value())
+                             || m_weightSpin->value() < 0.0
+                             || m_weightSpin->value() > 500.0))) {
+        return QStringLiteral("Revisa los parámetros: series 1-10, repeticiones 1-50 y peso 0-500 kg.");
+    }
+    return {};
+}
+
 void RoutineDialog::saveRoutine()
 {
     m_working.name = m_nameEdit->text().trimmed();
     m_working.description = m_descriptionEdit->toPlainText().trimmed();
     applyEditedParams();
 
+    const QString paramError = parameterValidationError();
+    if (!paramError.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("Revisa los parámetros"), paramError);
+        return;
+    }
     const QString error = core::RoutineBuilder::validationError(m_working);
     if (!error.isEmpty()) {
         QMessageBox::warning(this, QStringLiteral("Revisa la rutina"), error);
@@ -615,7 +648,26 @@ void ExerciseConfigDialog::buildUi()
         if (m_exerciseCombo->currentIndex() < 0) {
             return;
         }
-        m_config.exerciseId = m_exerciseCombo->currentData().toString();
+        const QString id = m_exerciseCombo->currentData().toString().trimmed();
+        if (id.isEmpty()) {
+            QMessageBox::warning(this, QStringLiteral("Revisa el ejercicio"),
+                                 QStringLiteral("Selecciona un ejercicio válido."));
+            return;
+        }
+        if (!core::ExerciseCatalog::findById(id, m_catalog)) {
+            QMessageBox::warning(this, QStringLiteral("Revisa el ejercicio"),
+                                 QStringLiteral("El ejercicio seleccionado no existe en el catálogo."));
+            return;
+        }
+        if (m_setsSpin->value() < 1 || m_setsSpin->value() > 10
+            || m_repsSpin->value() < 1 || m_repsSpin->value() > 50
+            || !std::isfinite(m_weightSpin->value())
+            || m_weightSpin->value() < 0.0 || m_weightSpin->value() > 500.0) {
+            QMessageBox::warning(this, QStringLiteral("Revisa los parámetros"),
+                                 QStringLiteral("Series 1-10, repeticiones 1-50 y peso 0-500 kg."));
+            return;
+        }
+        m_config.exerciseId = id;
         m_config.sets = m_setsSpin->value();
         m_config.reps = m_repsSpin->value();
         m_config.weightKg = m_weightSpin->value();

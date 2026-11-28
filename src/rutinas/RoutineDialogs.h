@@ -46,6 +46,7 @@ private:
     void rebuildSelectedList();
     void applyEditedParams();
     core::RoutineExercise currentConfig() const;
+    QString parameterValidationError() const;
 
     core::Routine m_working;
     QVector<core::Exercise> m_catalog;

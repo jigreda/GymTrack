@@ -38,6 +38,14 @@ struct RoutinePresentation {
     QString imagePath;
 };
 
+/* Resumen calculado a partir de los ejercicios reales de la rutina. */
+struct RoutineSummary {
+    QString categoryLabel;
+    int exerciseCount = 0;
+    int plannedSets = 0;
+    QString descriptionPreview;
+};
+
 namespace RoutineCatalog {
 /* Rutinas demostrativas existentes, conservadas y enlazadas al catálogo. */
 QVector<Routine> demoRoutines();
@@ -68,6 +76,18 @@ bool updateExercise(Routine &routine,
 QVector<Exercise> availableExercises(const Routine &routine,
                                      const QString &nameSearch = QString(),
                                      const QVector<Exercise> &catalog = ExerciseCatalog::all());
+
+/* Copia independiente con nuevo id y nombre con sufijo " (copia)", " (copia 2)", ... */
+Routine duplicateRoutine(const Routine &routine, const QStringList &existingNames);
+
+/* Intercambia el ejercicio con su vecino; devuelve false si no se puede mover. */
+bool moveExercise(Routine &routine, const QString &exerciseId, int delta);
+
+/* True cuando los ejercicios reales pertenecen a más de una categoría PPL/FullBody. */
+bool isMixedRoutine(const Routine &routine,
+                    const QVector<Exercise> &catalog = ExerciseCatalog::all());
+RoutineSummary summarizeRoutine(const Routine &routine,
+                                const QVector<Exercise> &catalog = ExerciseCatalog::all());
 
 QString validationError(const Routine &routine);
 } // namespace RoutineBuilder

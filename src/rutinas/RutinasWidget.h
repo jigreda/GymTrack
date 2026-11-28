@@ -8,7 +8,9 @@
 #include "core/RoutineModels.h"
 
 class QBoxLayout;
+class QButtonGroup;
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QTableWidget;
 
@@ -18,7 +20,7 @@ namespace core {
 class GymSession;
 }
 
-/* Pantalla 3: gestión de rutinas con selección manual (módulo de Diego). */
+/* Pantalla 3: gestión de rutinas con selección por id y guardado automático. */
 class RutinasWidget : public QWidget
 {
     Q_OBJECT
@@ -34,17 +36,26 @@ private slots:
     void openExerciseConfigDialog();
     void removeSelectedExercise();
     void deleteCurrentRoutine();
-    void saveChanges();
+    void duplicateCurrentRoutine();
+    void moveSelectedExerciseUp();
+    void moveSelectedExerciseDown();
 
 private:
     QWidget *buildContent();
     void rebuildRoutineCards();
-    void refreshDetail(int index);
+    bool routineMatchesFilter(const core::Routine &routine,
+                              const core::RoutineSummary &summary,
+                              int filterId) const;
+    void refreshDetail();
     const core::Routine *currentRoutine() const;
     bool persistRoutine(const core::Routine &routine);
     QString currentRoutineId() const;
     void addExerciseFromConfig(const core::RoutineExercise &config);
     void editExerciseInRoutine(const QString &exerciseId);
+    void moveSelectedExercise(int delta);
+    void removeExerciseFromRoutine(const QString &exerciseId);
+    void selectExerciseInTable(const QString &exerciseId);
+    void rememberSelectedExercise(int row);
 
     core::GymSession *m_session = nullptr;
     QList<RoutineCard *> m_routineCards;
@@ -53,8 +64,13 @@ private:
     QBoxLayout *m_cardsLayout = nullptr;
     QLabel *m_detailTitle = nullptr;
     QLabel *m_detailDescription = nullptr;
+    QLabel *m_autoSaveIndicator = nullptr;
     QTableWidget *m_detailTable = nullptr;
-    int m_currentIndex = 0;
+    QLineEdit *m_searchEdit = nullptr;
+    QButtonGroup *m_filterGroup = nullptr;
+    QString m_selectedRoutineId;
+    QString m_selectedExerciseId;
+    int m_currentIndex = 0; // Solo compatibilidad interna; la selección real es por id.
 };
 
 } // namespace gymtrack
