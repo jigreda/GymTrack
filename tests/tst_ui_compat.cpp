@@ -65,6 +65,7 @@ void UiCompatibilityTest::catalogFilterUi()
 void UiCompatibilityTest::routinesScreenShowsSelectedExercises()
 {
     GymSession session;
+    QVERIFY(session.upsertRoutine(RoutineCatalog::demoRoutines().first()));
     RutinasWidget widget(&session);
     QTableWidget *table = widget.findChild<QTableWidget *>();
     QVERIFY(table);

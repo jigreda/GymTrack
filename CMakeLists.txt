@@ -23,6 +23,8 @@ set(GYMTRACK_CORE_SOURCES
     src/persistence/Database.h
     src/persistence/Database.cpp
     src/persistence/Sql.h
+    src/persistence/CatalogRepository.h
+    src/persistence/CatalogRepository.cpp
     src/core/TrainingTypes.h
     src/core/TrainingTypes.cpp
     src/core/ExerciseCatalog.h

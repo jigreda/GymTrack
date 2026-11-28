@@ -105,6 +105,7 @@ void RoutineSelectionTest::editingPreservesExistingExercises()
 void RoutineSelectionTest::workoutUsesOnlyRoutineExercises()
 {
     GymSession session;
+    QVERIFY(session.upsertRoutine(RoutineCatalog::demoRoutines().first()));
     const Routine *push = session.findRoutine(QStringLiteral("routine-push"));
     QVERIFY(push);
 

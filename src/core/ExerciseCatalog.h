@@ -13,6 +13,7 @@ struct Exercise {
     MuscleGroup muscleGroup = MuscleGroup::All;
     QString description;
     TrainingCategory category = TrainingCategory::All;
+    bool archived = false;
 };
 
 /* Catálogo demostrativo único. No hay SQLite: los datos viven en el binario. */

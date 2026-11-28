@@ -4,6 +4,7 @@
 #include <QTemporaryDir>
 #include "persistence/Database.h"
 #include "persistence/Sql.h"
+#include "core/GymSession.h"
 
 using namespace gymtrack::persistence;
 
@@ -11,6 +12,41 @@ class DatabaseTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void catalogPersistsAndRollsBack()
+    {
+        using namespace gymtrack::core;
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("catalog.sqlite"));
+        QString id;
+        int size = 0;
+        {
+            GymSession session(path);
+            QCOMPARE(session.routineCount(), 0);
+            size = session.exercises().size();
+            Exercise exercise{QStringLiteral("custom"), QStringLiteral("Prueba ' SQL"),
+                MuscleGroup::Chest, QString(), TrainingCategory::Push};
+            QVERIFY2(session.upsertExercise(exercise), qPrintable(session.lastError()));
+            Routine routine = RoutineBuilder::createEmpty(QStringLiteral("Personal"), {}, TrainingCategory::Push);
+            routine.exercises.append({exercise.id, 3, 10, 12.125});
+            id = routine.id;
+            QVERIFY2(session.upsertRoutine(routine), qPrintable(session.lastError()));
+            QSignalSpy changed(&session, &GymSession::routinesChanged);
+            routine.exercises.append({QStringLiteral("missing"), 3, 10, 20});
+            QVERIFY(!session.upsertRoutine(routine));
+            QCOMPARE(changed.count(), 0);
+            QCOMPARE(session.findRoutine(id)->exercises.size(), 1);
+        }
+        GymSession reopened(path);
+        QCOMPARE(reopened.exercises().size(), size + 1);
+        QCOMPARE(reopened.findExercise(QStringLiteral("custom"))->name, QStringLiteral("Prueba ' SQL"));
+        QVERIFY(reopened.findRoutine(id));
+        QCOMPARE(reopened.findRoutine(id)->exercises.first().weightKg, 12.125);
+        QVERIFY(reopened.archiveExercise(QStringLiteral("custom")));
+        QCOMPARE(reopened.filterExercises().size(), size);
+        QCOMPARE(reopened.findRoutine(id)->exercises.size(), 1);
+        QVERIFY(reopened.removeRoutine(id));
+        QVERIFY(!reopened.findRoutine(id));
+    }
     void schemaAndReopen()
     {
         QTemporaryDir directory;

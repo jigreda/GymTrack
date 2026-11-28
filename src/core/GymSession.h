@@ -3,13 +3,19 @@
 #include "RoutineModels.h"
 
 #include <QObject>
+#include <memory>
+
+namespace gymtrack::persistence {
+class Database;
+class CatalogRepository;
+}
 
 namespace gymtrack {
 namespace core {
 
 /*
- * Repositorio en memoria compartido por Rutinas y Progreso.
- * No usa SQLite: los cambios viven solo durante la sesión de la aplicación.
+ * Fachada compartida. Confirma SQLite antes de actualizar las vistas.
+ * El constructor sin ruta usa una base aislada en memoria (pruebas/previsualización).
  */
 class GymSession : public QObject
 {
@@ -17,6 +23,18 @@ class GymSession : public QObject
 
 public:
     explicit GymSession(QObject *parent = nullptr);
+    explicit GymSession(const QString &databasePath, QObject *parent = nullptr);
+    ~GymSession() override;
+
+    const QVector<Exercise> &exercises() const { return m_exercises; }
+    const Exercise *findExercise(const QString &id) const;
+    QVector<Exercise> filterExercises(TrainingCategory category = TrainingCategory::All,
+                                     const QString &search = {},
+                                     MuscleGroup group = MuscleGroup::All) const;
+    bool upsertExercise(const Exercise &exercise);
+    bool archiveExercise(const QString &id);
+    bool importRoutineTemplates();
+    QString lastError() const { return m_error; }
 
     const QVector<Routine> &routines() const { return m_routines; }
     int routineCount() const { return m_routines.size(); }
@@ -33,9 +51,16 @@ public:
 
 signals:
     void routinesChanged();
+    void exercisesChanged();
+    void operationFailed(const QString &message);
 
 private:
     QVector<Routine> m_routines;
+    QVector<Exercise> m_exercises;
+    QString m_error;
+    std::unique_ptr<persistence::Database> m_database;
+    std::unique_ptr<persistence::CatalogRepository> m_catalog;
+    bool fail(const std::exception &error);
 };
 
 } // namespace core
