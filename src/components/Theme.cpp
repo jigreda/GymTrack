@@ -118,7 +118,8 @@ void configureTable(QTableWidget *table, const QStringList &headers, int rowHeig
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setFocusPolicy(Qt::NoFocus);
-    table->setShowGrid(true);
+    // El QSS ya dibuja separadores por fila; duplicar la rejilla ensucia la tabla.
+    table->setShowGrid(false);
     table->setMouseTracking(true);
 
     QHeaderView *header = table->horizontalHeader();
@@ -164,6 +165,24 @@ TableActions makeTableActions(QWidget *parent)
     layout->addWidget(edit);
     layout->addWidget(remove);
     return TableActions{container, edit, remove};
+}
+
+WorkoutTableActions makeWorkoutActions(QWidget *parent)
+{
+    auto *container = new QWidget(parent);
+    auto *layout = new QHBoxLayout(container);
+    layout->setContentsMargins(2, 2, 2, 2);
+    layout->setSpacing(2);
+    layout->setAlignment(Qt::AlignCenter);
+
+    auto *detail = actionButton(QStringLiteral("chart"), QStringLiteral("Ver detalle"), container);
+    auto *edit = actionButton(QStringLiteral("edit"), QStringLiteral("Editar entrenamiento"), container);
+    auto *remove = actionButton(QStringLiteral("trash"), QStringLiteral("Eliminar entrenamiento"), container);
+
+    layout->addWidget(detail);
+    layout->addWidget(edit);
+    layout->addWidget(remove);
+    return WorkoutTableActions{container, detail, edit, remove};
 }
 
 QLabel *demoBadge(QWidget *parent)
