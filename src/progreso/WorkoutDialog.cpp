@@ -596,6 +596,22 @@ void WorkoutDialog::refreshComparison()
 
     const qint64 previousMax = services::maximumWeightForExercise(previous.workout, exerciseId);
     const qint64 draftMax = draftMaxWeightGramsForExercise(exerciseId);
+    bool hasDraftSet = false;
+    for (int row = 0; row < m_setsTable->rowCount(); ++row) {
+        const auto *item = m_setsTable->item(row, 0);
+        if (item && item->data(Qt::UserRole).toString() == exerciseId) {
+            hasDraftSet = true;
+            break;
+        }
+    }
+    if (!hasDraftSet) {
+        m_comparisonLabel->setText(QStringLiteral("Agrega una serie para comparar"));
+        m_comparisonLabel->setProperty("trend", QStringLiteral("flat"));
+        m_comparisonLabel->style()->unpolish(m_comparisonLabel);
+        m_comparisonLabel->style()->polish(m_comparisonLabel);
+        return;
+    }
+
     QString trend = QStringLiteral("flat");
     QString text = QStringLiteral("Peso sin cambios");
     if (draftMax > previousMax) {
