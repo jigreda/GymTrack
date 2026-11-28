@@ -13,6 +13,7 @@ class QTableWidget;
 namespace gymtrack {
 namespace core {
 struct Exercise;
+class GymSession;
 }
 
 /* Pantalla 2: catálogo visual de ejercicios (módulo de Wilber). */
@@ -22,6 +23,7 @@ class EjerciciosWidget : public QWidget
 
 public:
     explicit EjerciciosWidget(QWidget *parent = nullptr);
+    EjerciciosWidget(core::GymSession *session, QWidget *parent);
 
 private slots:
     void applyFilters();
@@ -31,6 +33,7 @@ private slots:
 private:
     QWidget *buildContent();
     void fillTable(const QVector<core::Exercise> &exercises);
+    core::GymSession *m_session = nullptr;
 
     QLineEdit *m_searchEdit = nullptr;
     QComboBox *m_groupCombo = nullptr;

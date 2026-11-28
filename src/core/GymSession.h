@@ -39,7 +39,6 @@ public:
     const QVector<Routine> &routines() const { return m_routines; }
     int routineCount() const { return m_routines.size(); }
 
-    Routine *findRoutine(const QString &id);
     const Routine *findRoutine(const QString &id) const;
     int indexOfRoutine(const QString &id) const;
 

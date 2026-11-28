@@ -26,8 +26,10 @@ class RoutineDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit RoutineDialog(bool editing = false, QWidget *parent = nullptr);
-    explicit RoutineDialog(const core::Routine &routine, QWidget *parent = nullptr);
+    explicit RoutineDialog(bool editing = false, QWidget *parent = nullptr,
+                           const QVector<core::Exercise> &catalog = core::ExerciseCatalog::all());
+    explicit RoutineDialog(const core::Routine &routine, QWidget *parent = nullptr,
+                           const QVector<core::Exercise> &catalog = core::ExerciseCatalog::all());
 
     core::Routine routine() const { return m_working; }
 
@@ -46,6 +48,7 @@ private:
     core::RoutineExercise currentConfig() const;
 
     core::Routine m_working;
+    QVector<core::Exercise> m_catalog;
     QLineEdit *m_nameEdit = nullptr;
     QPlainTextEdit *m_descriptionEdit = nullptr;
     QButtonGroup *m_categoryGroup = nullptr;
@@ -69,7 +72,8 @@ public:
     ExerciseConfigDialog(core::TrainingCategory category,
                          const QStringList &excludedIds,
                          const core::RoutineExercise *existing,
-                         QWidget *parent = nullptr);
+                         QWidget *parent = nullptr,
+                         const QVector<core::Exercise> &catalog = core::ExerciseCatalog::all());
 
     core::RoutineExercise config() const { return m_config; }
 
@@ -77,6 +81,7 @@ private:
     void buildUi();
 
     core::TrainingCategory m_category = core::TrainingCategory::All;
+    QVector<core::Exercise> m_catalog;
     QStringList m_excludedIds;
     const core::RoutineExercise *m_existing = nullptr;
     core::RoutineExercise m_config;

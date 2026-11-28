@@ -82,12 +82,13 @@ const QVector<Exercise> &ExerciseCatalog::all()
 
 QVector<Exercise> ExerciseCatalog::filter(TrainingCategory category,
                                           const QString &nameSearch,
-                                          MuscleGroup group)
+                                          MuscleGroup group, const QVector<Exercise> &catalog)
 {
     QVector<Exercise> result;
     const QString needle = nameSearch.trimmed();
-    for (const Exercise &exercise : all()) {
-        if (category != TrainingCategory::All && exercise.category != category) {
+    for (const Exercise &exercise : catalog) {
+        if (exercise.archived || (category != TrainingCategory::All
+            && category != TrainingCategory::FullBody && exercise.category != category)) {
             continue;
         }
         if (group != MuscleGroup::All && exercise.muscleGroup != group) {
@@ -116,9 +117,9 @@ QStringList ExerciseCatalog::names(TrainingCategory category)
     return result;
 }
 
-const Exercise *ExerciseCatalog::findById(const QString &id)
+const Exercise *ExerciseCatalog::findById(const QString &id, const QVector<Exercise> &catalog)
 {
-    for (const Exercise &exercise : all()) {
+    for (const Exercise &exercise : catalog) {
         if (exercise.id == id) {
             return &exercise;
         }

@@ -50,12 +50,13 @@ Routine createEmpty(const QString &name,
                     const QString &description,
                     TrainingCategory category);
 
-bool canAdd(const Routine &routine, const QString &exerciseId);
+bool canAdd(const Routine &routine, const QString &exerciseId,
+            const QVector<Exercise> &catalog = ExerciseCatalog::all());
 bool addExercise(Routine &routine,
                  const QString &exerciseId,
                  int sets,
                  int reps,
-                 double weightKg);
+                 double weightKg, const QVector<Exercise> &catalog = ExerciseCatalog::all());
 bool removeExercise(Routine &routine, const QString &exerciseId);
 bool updateExercise(Routine &routine,
                     const QString &exerciseId,
@@ -65,7 +66,8 @@ bool updateExercise(Routine &routine,
 
 /* Opciones disponibles para la categoría, sin los ejercicios ya elegidos. */
 QVector<Exercise> availableExercises(const Routine &routine,
-                                     const QString &nameSearch = QString());
+                                     const QString &nameSearch = QString(),
+                                     const QVector<Exercise> &catalog = ExerciseCatalog::all());
 
 QString validationError(const Routine &routine);
 } // namespace RoutineBuilder

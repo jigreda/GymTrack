@@ -32,6 +32,8 @@ RutinasWidget::RutinasWidget(core::GymSession *session, QWidget *parent)
     }
     connect(m_session, &core::GymSession::routinesChanged,
             this, &RutinasWidget::reloadRoutines);
+    connect(m_session, &core::GymSession::exercisesChanged,
+            this, &RutinasWidget::reloadRoutines);
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -52,12 +54,24 @@ QWidget *RutinasWidget::buildContent()
     layout->setSpacing(20);
 
     auto *header = new SectionHeader(QStringLiteral("Mis rutinas"),
-                                     QStringLiteral("Selecciona los ejercicios uno a uno · cambios en sesión, sin SQLite"),
+                                     QStringLiteral("Selecciona los ejercicios uno a uno · guardado local en SQLite"),
                                      QStringLiteral("+ Nueva rutina"),
                                      QStringLiteral("plus"),
                                      content);
     connect(header->actionButton(), &QPushButton::clicked, this, &RutinasWidget::openNewRoutineDialog);
     layout->addWidget(header);
+    auto *templates = new StyledButton(QStringLiteral("Importar plantillas Push / Pull / Legs"),
+        QStringLiteral("plus"), QStringLiteral("ghostButton"), content, 16);
+    connect(templates, &QPushButton::clicked, this, [this]() {
+        if (QMessageBox::question(this, QStringLiteral("Importar plantillas"),
+            QStringLiteral("Se agregarán cuatro rutinas editables, sin historial ficticio. ¿Continuar?"),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+            if (!m_session->importRoutineTemplates()) {
+                QMessageBox::warning(this, QStringLiteral("No se pudo importar"), m_session->lastError());
+            }
+        }
+    });
+    layout->addWidget(templates);
 
     auto *splitter = new QSplitter(Qt::Horizontal, content);
     splitter->setChildrenCollapsible(false);
@@ -146,6 +160,7 @@ void RutinasWidget::rebuildRoutineCards()
     }
     qDeleteAll(m_routineCards);
     m_routineCards.clear();
+    while (m_cardsLayout->count() > 1) delete m_cardsLayout->takeAt(1);
     m_presentations.clear();
     m_routineIds.clear();
 
@@ -166,7 +181,7 @@ void RutinasWidget::rebuildRoutineCards()
     }
     m_cardsLayout->addStretch(1);
 
-    if (m_currentIndex >= routines.size()) {
+    if (m_currentIndex < 0 || m_currentIndex >= routines.size()) {
         m_currentIndex = routines.isEmpty() ? -1 : 0;
     }
     for (int i = 0; i < m_routineCards.size(); ++i) {
@@ -197,9 +212,11 @@ QString RutinasWidget::currentRoutineId() const
     return m_routineIds.value(m_currentIndex, QString());
 }
 
-core::Routine *RutinasWidget::currentRoutine()
+bool RutinasWidget::persistRoutine(const core::Routine &routine)
 {
-    return m_session->findRoutine(currentRoutineId());
+    if (m_session->upsertRoutine(routine)) return true;
+    QMessageBox::warning(this, QStringLiteral("No se pudo guardar"), m_session->lastError());
+    return false;
 }
 
 const core::Routine *RutinasWidget::currentRoutine() const
@@ -233,7 +250,7 @@ void RutinasWidget::refreshDetail(int index)
     m_detailTable->setRowCount(routine->exercises.size());
     for (int row = 0; row < routine->exercises.size(); ++row) {
         const core::RoutineExercise &config = routine->exercises.at(row);
-        const core::Exercise *exercise = core::ExerciseCatalog::findById(config.exerciseId);
+        const core::Exercise *exercise = m_session->findExercise(config.exerciseId);
         const QString name = exercise ? exercise->name : config.exerciseId;
         const QString group = exercise
                 ? core::muscleGroupLabel(exercise->muscleGroup)
@@ -253,16 +270,13 @@ void RutinasWidget::refreshDetail(int index)
             editExerciseInRoutine(exerciseId);
         });
         connect(actions.remove, &QPushButton::clicked, this, [this, exerciseId]() {
-            core::Routine *target = currentRoutine();
+            const core::Routine *target = currentRoutine();
             if (!target) {
                 return;
             }
-            const core::Exercise *exercise = core::ExerciseCatalog::findById(exerciseId);
-            core::RoutineBuilder::removeExercise(*target, exerciseId);
-            m_session->upsertRoutine(*target);
-            theme::showDemoNotice(this,
-                QStringLiteral("Se quitó %1 de la rutina. Sigue disponible en el catálogo global.")
-                    .arg(exercise ? exercise->name : exerciseId));
+            auto updated = *target;
+            core::RoutineBuilder::removeExercise(updated, exerciseId);
+            persistRoutine(updated);
         });
         m_detailTable->setCellWidget(row, 5, actions.widget);
     }
@@ -270,18 +284,20 @@ void RutinasWidget::refreshDetail(int index)
 
 void RutinasWidget::addExerciseFromConfig(const core::RoutineExercise &config)
 {
-    core::Routine *routine = currentRoutine();
+    const core::Routine *routine = currentRoutine();
     if (!routine) {
         return;
     }
-    core::RoutineBuilder::addExercise(*routine, config.exerciseId,
-                                      config.sets, config.reps, config.weightKg);
-    m_session->upsertRoutine(*routine);
+    auto updated = *routine;
+    if (core::RoutineBuilder::addExercise(updated, config.exerciseId,
+        config.sets, config.reps, config.weightKg, m_session->exercises())) {
+        persistRoutine(updated);
+    }
 }
 
 void RutinasWidget::editExerciseInRoutine(const QString &exerciseId)
 {
-    core::Routine *routine = currentRoutine();
+    const core::Routine *routine = currentRoutine();
     if (!routine) {
         return;
     }
@@ -303,32 +319,30 @@ void RutinasWidget::editExerciseInRoutine(const QString &exerciseId)
         }
     }
 
-    ExerciseConfigDialog dialog(routine->category, excludedIds, existing, this);
+    auto updated = *routine;
+    ExerciseConfigDialog dialog(routine->category, excludedIds, existing, this, m_session->exercises());
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
-    core::RoutineBuilder::updateExercise(*routine, exerciseId,
+    core::RoutineBuilder::updateExercise(updated, exerciseId,
                                          dialog.config().sets,
                                          dialog.config().reps,
                                          dialog.config().weightKg);
-    m_session->upsertRoutine(*routine);
+    persistRoutine(updated);
 }
 
 void RutinasWidget::openNewRoutineDialog()
 {
-    RoutineDialog dialog(false, this);
+    RoutineDialog dialog(false, this, m_session->exercises());
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
     core::Routine routine = dialog.routine();
-    m_session->upsertRoutine(routine);
+    if (!persistRoutine(routine)) return;
     const int newIndex = m_session->indexOfRoutine(routine.id);
     if (newIndex >= 0) {
         selectRoutine(newIndex);
     }
-    theme::showDemoNotice(this,
-        QStringLiteral("Rutina creada en la sesión con %1 ejercicios. Sin SQLite: se pierde al cerrar.")
-            .arg(routine.exercises.size()));
 }
 
 void RutinasWidget::openEditRoutineDialog()
@@ -337,14 +351,12 @@ void RutinasWidget::openEditRoutineDialog()
     if (!routine) {
         return;
     }
-    RoutineDialog dialog(*routine, this);
+    RoutineDialog dialog(*routine, this, m_session->exercises());
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
     core::Routine updated = dialog.routine();
-    m_session->upsertRoutine(updated);
-    theme::showDemoNotice(this,
-        QStringLiteral("Cambios aplicados en la sesión. Sin SQLite: se pierden al cerrar."));
+    persistRoutine(updated);
 }
 
 void RutinasWidget::openExerciseConfigDialog()
@@ -358,7 +370,7 @@ void RutinasWidget::openExerciseConfigDialog()
         excludedIds.append(item.exerciseId);
     }
 
-    ExerciseConfigDialog dialog(routine->category, excludedIds, nullptr, this);
+    ExerciseConfigDialog dialog(routine->category, excludedIds, nullptr, this, m_session->exercises());
     if (dialog.exec() == QDialog::Accepted) {
         addExerciseFromConfig(dialog.config());
     }
@@ -366,7 +378,7 @@ void RutinasWidget::openExerciseConfigDialog()
 
 void RutinasWidget::removeSelectedExercise()
 {
-    core::Routine *routine = currentRoutine();
+    const core::Routine *routine = currentRoutine();
     if (!routine || !m_detailTable || m_detailTable->currentRow() < 0) {
         theme::showDemoNotice(this, QStringLiteral("Selecciona un ejercicio de la tabla para quitarlo."));
         return;
@@ -377,12 +389,9 @@ void RutinasWidget::removeSelectedExercise()
     if (exerciseId.isEmpty()) {
         return;
     }
-    const core::Exercise *exercise = core::ExerciseCatalog::findById(exerciseId);
-    core::RoutineBuilder::removeExercise(*routine, exerciseId);
-    m_session->upsertRoutine(*routine);
-    theme::showDemoNotice(this,
-        QStringLiteral("Se quitó %1 de la rutina. Sigue disponible en el catálogo global.")
-            .arg(exercise ? exercise->name : exerciseId));
+    auto updated = *routine;
+    core::RoutineBuilder::removeExercise(updated, exerciseId);
+    persistRoutine(updated);
 }
 
 void RutinasWidget::deleteCurrentRoutine()
@@ -393,21 +402,21 @@ void RutinasWidget::deleteCurrentRoutine()
     }
     QMessageBox question(this);
     question.setWindowTitle(QStringLiteral("Eliminar rutina"));
-    question.setText(QStringLiteral("¿Eliminar esta rutina de la sesión? El catálogo de ejercicios no se modifica."));
+    question.setText(QStringLiteral("¿Archivar esta rutina? Los entrenamientos anteriores se conservarán."));
     question.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
     question.setDefaultButton(QMessageBox::No);
     if (question.exec() != QMessageBox::Yes) {
         return;
     }
-    m_session->removeRoutine(id);
-    theme::showDemoNotice(this,
-        QStringLiteral("Rutina eliminada solo de la sesión. Sin SQLite: no se borra nada persistente."));
+    if (!m_session->removeRoutine(id)) {
+        QMessageBox::warning(this, QStringLiteral("No se pudo archivar"), m_session->lastError());
+    }
 }
 
 void RutinasWidget::saveChanges()
 {
-    theme::showDemoNotice(this,
-        QStringLiteral("Los cambios están aplicados en la sesión. No hay SQLite: se pierden al cerrar la app."));
+    QMessageBox::information(this, QStringLiteral("Guardado local"),
+        QStringLiteral("Cada modificación se guarda automáticamente en SQLite al confirmarla."));
 }
 
 } // namespace gymtrack

@@ -74,12 +74,6 @@ bool GymSession::archiveExercise(const QString &id)
     } catch (const std::exception &error) { return fail(error); }
 }
 
-Routine *GymSession::findRoutine(const QString &id)
-{
-    const int index = indexOfRoutine(id);
-    return index < 0 ? nullptr : &m_routines[index];
-}
-
 const Routine *GymSession::findRoutine(const QString &id) const
 {
     const int index = indexOfRoutine(id);

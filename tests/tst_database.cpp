@@ -44,6 +44,11 @@ private slots:
         QVERIFY(reopened.archiveExercise(QStringLiteral("custom")));
         QCOMPARE(reopened.filterExercises().size(), size);
         QCOMPARE(reopened.findRoutine(id)->exercises.size(), 1);
+        const auto active = reopened.filterExercises();
+        Routine personal = RoutineBuilder::createEmpty(QStringLiteral("Manual"), {}, TrainingCategory::Push);
+        QVERIFY(!RoutineBuilder::canAdd(personal, QStringLiteral("custom"), reopened.exercises()));
+        QVERIFY(RoutineBuilder::availableExercises(personal, {}, reopened.exercises()).size() > 0);
+        QVERIFY(!active.isEmpty());
         QVERIFY(reopened.removeRoutine(id));
         QVERIFY(!reopened.findRoutine(id));
     }

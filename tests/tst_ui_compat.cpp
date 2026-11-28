@@ -5,6 +5,10 @@
 #include <QSignalSpy>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QTemporaryDir>
+#include <QListWidget>
+#include "ejercicios/ExerciseDialog.h"
+#include "rutinas/RoutineDialogs.h"
 
 #include "components/SidebarWidget.h"
 #include "core/ExerciseCatalog.h"
@@ -21,6 +25,34 @@ class UiCompatibilityTest : public QObject
     Q_OBJECT
 
 private slots:
+    void customCatalogFlowsIntoRoutineDialog()
+    {
+        QTemporaryDir directory;
+        GymSession session(directory.filePath(QStringLiteral("ui.sqlite")));
+        ExerciseDialog dialog(&session, nullptr);
+        auto *name = dialog.findChild<QLineEdit *>();
+        QVERIFY(name);
+        name->setText(QStringLiteral("Ejercicio personal"));
+        for (auto *button : dialog.findChildren<QPushButton *>()) {
+            if (button->text() == QStringLiteral("Guardar")) button->click();
+        }
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        const auto saved = dialog.exercise();
+        QVERIFY(session.findExercise(saved.id));
+        RoutineDialog routineDialog(false, nullptr, session.exercises());
+        auto *available = routineDialog.findChild<QListWidget *>(QStringLiteral("availableList"));
+        QVERIFY(available);
+        bool offered = false;
+        for (int i = 0; i < available->count(); ++i) {
+            offered |= available->item(i)->data(Qt::UserRole).toString() == saved.id;
+        }
+        QVERIFY(offered);
+        EjerciciosWidget widget(&session, nullptr);
+        auto *table = widget.findChild<QTableWidget *>();
+        QCOMPARE(table->rowCount(), session.filterExercises().size());
+        QVERIFY(session.archiveExercise(saved.id));
+        QCOMPARE(table->rowCount(), session.filterExercises().size());
+    }
     void catalogFilterUi();
     void routinesScreenShowsSelectedExercises();
     void progressScreenKeepsFilterControl();
