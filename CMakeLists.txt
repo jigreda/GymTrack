@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(GymTrack
     VERSION 0.1.0
-    DESCRIPTION "GymTrack - PowerPulse Dashboard (interfaz inicial)"
+    DESCRIPTION "GymTrack - rutinas y progreso con persistencia SQLite"
     LANGUAGES CXX
 )
 

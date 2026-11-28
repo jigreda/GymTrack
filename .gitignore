@@ -74,6 +74,10 @@ $RECYCLE.BIN/
 *.sqlite
 *.sqlite3
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
 *.sqlitedb
 .env
 .env.*
