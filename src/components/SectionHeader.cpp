@@ -36,7 +36,6 @@ SectionHeader::SectionHeader(const QString &title,
     root->addLayout(textColumn, 1);
 
     if (!actionText.isEmpty()) {
-        root->addWidget(theme::demoBadge(this), 0, Qt::AlignVCenter);
         m_actionButton = new StyledButton(actionText,
                                           actionIcon.isEmpty() ? QStringLiteral("plus") : actionIcon,
                                           QStringLiteral("primaryButton"),
@@ -44,8 +43,6 @@ SectionHeader::SectionHeader(const QString &title,
                                           16);
         m_actionButton->setMinimumHeight(40);
         root->addWidget(m_actionButton, 0, Qt::AlignVCenter);
-    } else {
-        root->addWidget(theme::demoBadge(this), 0, Qt::AlignVCenter);
     }
 }
 

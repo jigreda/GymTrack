@@ -147,19 +147,16 @@ void SidebarWidget::buildUi()
     root->addWidget(theme::divider(this));
     root->addSpacing(12);
 
-    auto *settingsButton = new StyledButton(QStringLiteral("Configuración"),
-                                            QStringLiteral("settings"),
-                                            QStringLiteral("navButton"),
-                                            this,
-                                            18,
-                                            theme::color::muted());
-    settingsButton->setMinimumHeight(42);
-    settingsButton->setToolTip(QStringLiteral("Configuración (demostración)"));
-    connect(settingsButton, &QPushButton::clicked, this, []() {
-        theme::showDemoNotice(nullptr,
-                              QStringLiteral("La configuración estará disponible en una etapa posterior."));
-    });
-    root->addWidget(settingsButton);
+    auto *helpButton = new StyledButton(QStringLiteral("Guía rápida"),
+                                        QStringLiteral("activity"),
+                                        QStringLiteral("navButton"),
+                                        this,
+                                        18,
+                                        theme::color::muted());
+    helpButton->setMinimumHeight(42);
+    helpButton->setToolTip(QStringLiteral("Volver a ver el tutorial de bienvenida"));
+    connect(helpButton, &QPushButton::clicked, this, &SidebarWidget::tutorialRequested);
+    root->addWidget(helpButton);
 
     root->addSpacing(12);
 
@@ -175,9 +172,9 @@ void SidebarWidget::buildUi()
 
     auto *footerText = new QVBoxLayout();
     footerText->setSpacing(2);
-    auto *footerTitle = new QLabel(QStringLiteral("Modo demostración"), footerCard);
+    auto *footerTitle = new QLabel(QStringLiteral("Perfil local"), footerCard);
     footerTitle->setObjectName(QStringLiteral("footerTitle"));
-    auto *footerSubtitle = new QLabel(QStringLiteral("Datos ficticios · sin guardar"), footerCard);
+    auto *footerSubtitle = new QLabel(QStringLiteral("SQLite · guardado en tu equipo"), footerCard);
     footerSubtitle->setObjectName(QStringLiteral("footerSubtitle"));
     footerText->addWidget(footerTitle);
     footerText->addWidget(footerSubtitle);

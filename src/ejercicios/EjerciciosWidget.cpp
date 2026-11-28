@@ -4,8 +4,13 @@
 #include "SectionHeader.h"
 #include "StyledButton.h"
 #include "Theme.h"
+#include "core/ExerciseCatalog.h"
+#include "core/TrainingTypes.h"
+#include "core/GymSession.h"
 
+#include <QButtonGroup>
 #include <QComboBox>
+#include <QFont>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -15,12 +20,21 @@
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
+#include <QMessageBox>
 
 namespace gymtrack {
 
 EjerciciosWidget::EjerciciosWidget(QWidget *parent)
-    : QWidget(parent)
+    : EjerciciosWidget(nullptr, parent)
 {
+}
+
+EjerciciosWidget::EjerciciosWidget(core::GymSession *session, QWidget *parent)
+    : QWidget(parent)
+    , m_session(session)
+{
+    if (!m_session) m_session = new core::GymSession(this);
+    connect(m_session, &core::GymSession::exercisesChanged, this, &EjerciciosWidget::applyFilters);
     setObjectName(QStringLiteral("mainBackground"));
 
     auto *root = new QVBoxLayout(this);
@@ -42,19 +56,45 @@ QWidget *EjerciciosWidget::buildContent()
     layout->setSpacing(20);
 
     auto *header = new SectionHeader(QStringLiteral("Catálogo de ejercicios"),
-                                     QStringLiteral("Administra tus ejercicios y grupos musculares"),
+                                     QStringLiteral("Filtra por Push, Pull o Legs y elige tus ejercicios"),
                                      QStringLiteral("+ Nuevo ejercicio"),
                                      QStringLiteral("plus"),
                                      content);
     connect(header->actionButton(), &QPushButton::clicked, this, &EjerciciosWidget::openNewExerciseDialog);
     layout->addWidget(header);
 
-    // --- Búsqueda y filtros ---
+    // --- Filtros: categoría + búsqueda + grupo muscular ---
     auto *filterPanel = new QFrame(content);
     filterPanel->setObjectName(QStringLiteral("panel"));
-    auto *filterLayout = new QHBoxLayout(filterPanel);
+    auto *filterLayout = new QVBoxLayout(filterPanel);
     filterLayout->setContentsMargins(16, 14, 16, 14);
     filterLayout->setSpacing(12);
+
+    auto *categoryRow = new QHBoxLayout();
+    categoryRow->setSpacing(8);
+    auto *categoryLabel = new QLabel(QStringLiteral("Categoría"), filterPanel);
+    categoryLabel->setObjectName(QStringLiteral("formLabel"));
+    categoryRow->addWidget(categoryLabel);
+
+    m_categoryGroup = new QButtonGroup(filterPanel);
+    m_categoryGroup->setExclusive(true);
+    const QStringList filterLabels = core::pplFilterLabels();
+    for (int i = 0; i < filterLabels.size(); ++i) {
+        auto *chip = new QPushButton(filterLabels.at(i), filterPanel);
+        chip->setObjectName(QStringLiteral("filterChip"));
+        chip->setCheckable(true);
+        chip->setChecked(i == 0);
+        chip->setMinimumHeight(32);
+        chip->setCursor(Qt::PointingHandCursor);
+        m_categoryGroup->addButton(chip, i);
+        categoryRow->addWidget(chip);
+    }
+    categoryRow->addStretch(1);
+    connect(m_categoryGroup, &QButtonGroup::idClicked, this,
+            [this](int) { applyFilters(); });
+
+    auto *controlsRow = new QHBoxLayout();
+    controlsRow->setSpacing(12);
 
     auto *searchBox = new QFrame(filterPanel);
     searchBox->setObjectName(QStringLiteral("searchBox"));
@@ -67,16 +107,13 @@ QWidget *EjerciciosWidget::buildContent()
                               .pixmap(QSize(16, 16)));
     m_searchEdit = new QLineEdit(searchBox);
     m_searchEdit->setObjectName(QStringLiteral("searchEdit"));
-    m_searchEdit->setPlaceholderText(QStringLiteral("Buscar ejercicio..."));
+    m_searchEdit->setPlaceholderText(QStringLiteral("Buscar ejercicio por nombre..."));
     searchInner->addWidget(searchIcon);
     searchInner->addWidget(m_searchEdit);
 
     m_groupCombo = new QComboBox(filterPanel);
     m_groupCombo->setObjectName(QStringLiteral("formCombo"));
-    m_groupCombo->addItems({QStringLiteral("Todos"), QStringLiteral("Pecho"),
-                            QStringLiteral("Espalda"), QStringLiteral("Piernas"),
-                            QStringLiteral("Hombros"), QStringLiteral("Bíceps"),
-                            QStringLiteral("Tríceps"), QStringLiteral("Abdomen")});
+    m_groupCombo->addItems(core::muscleGroupLabels());
     m_groupCombo->setFixedWidth(170);
 
     auto *clearButton = new StyledButton(QStringLiteral("Limpiar filtros"),
@@ -85,12 +122,18 @@ QWidget *EjerciciosWidget::buildContent()
                                          filterPanel,
                                          16);
     clearButton->setMinimumHeight(34);
-    connect(clearButton, &QPushButton::clicked, this, &EjerciciosWidget::clearFilters);
 
-    filterLayout->addWidget(searchBox, 2);
-    filterLayout->addWidget(m_groupCombo);
-    filterLayout->addWidget(clearButton);
+    controlsRow->addWidget(searchBox, 2);
+    controlsRow->addWidget(m_groupCombo);
+    controlsRow->addWidget(clearButton);
+
+    filterLayout->addLayout(categoryRow);
+    filterLayout->addLayout(controlsRow);
     layout->addWidget(filterPanel);
+
+    connect(m_searchEdit, &QLineEdit::textChanged, this, &EjerciciosWidget::applyFilters);
+    connect(m_groupCombo, &QComboBox::currentTextChanged, this, &EjerciciosWidget::applyFilters);
+    connect(clearButton, &QPushButton::clicked, this, &EjerciciosWidget::clearFilters);
 
     // --- Tabla de ejercicios ---
     auto *tablePanel = new QFrame(content);
@@ -100,75 +143,116 @@ QWidget *EjerciciosWidget::buildContent()
     tableLayout->setSpacing(12);
 
     auto *tableHeader = new QHBoxLayout();
-    auto *tableTitle = new QLabel(QStringLiteral("Ejercicios (6)"), tablePanel);
-    tableTitle->setObjectName(QStringLiteral("panelTitle"));
-    auto *hint = new QLabel(QStringLiteral("Registros ficticios · el filtrado se implementará después"), tablePanel);
-    hint->setObjectName(QStringLiteral("mutedLabel"));
-    tableHeader->addWidget(tableTitle);
-    tableHeader->addWidget(hint);
+    m_tableTitle = new QLabel(QStringLiteral("Ejercicios"), tablePanel);
+    m_tableTitle->setObjectName(QStringLiteral("panelTitle"));
+    m_filterHint = new QLabel(QStringLiteral("Filtros activos · catálogo local"), tablePanel);
+    m_filterHint->setObjectName(QStringLiteral("mutedLabel"));
+    tableHeader->addWidget(m_tableTitle);
+    tableHeader->addWidget(m_filterHint);
     tableHeader->addStretch(1);
-    tableHeader->addWidget(theme::demoBadge(tablePanel));
 
-    auto *table = new QTableWidget(tablePanel);
-    fillTable(table);
+    m_table = new QTableWidget(tablePanel);
+    theme::configureTable(m_table,
+                          {QStringLiteral("ID"), QStringLiteral("Nombre"),
+                           QStringLiteral("Grupo muscular"), QStringLiteral("Categoría"),
+                           QStringLiteral("Descripción"), QStringLiteral("Acciones")},
+                          44);
 
     tableLayout->addLayout(tableHeader);
-    tableLayout->addWidget(table);
+    tableLayout->addWidget(m_table);
     layout->addWidget(tablePanel);
     layout->addStretch(1);
 
+    applyFilters();
     return content;
 }
 
-void EjerciciosWidget::fillTable(QTableWidget *table)
+void EjerciciosWidget::applyFilters()
 {
-    theme::configureTable(table,
-                          {QStringLiteral("ID"), QStringLiteral("Nombre"),
-                           QStringLiteral("Grupo muscular"), QStringLiteral("Descripción"),
-                           QStringLiteral("Acciones")},
-                          38);
-
-    struct Row {
-        const char *id;
-        const char *name;
-        const char *group;
-        const char *description;
-    };
-    const Row rows[] = {
-        {"1", "Press de banca", "Pecho", "Movimiento básico de empuje para pecho y tríceps."},
-        {"2", "Dominadas", "Espalda", "Tracción vertical con peso corporal."},
-        {"3", "Sentadilla", "Piernas", "Ejercicio compuesto de piernas y core."},
-        {"4", "Press militar", "Hombros", "Empuje vertical sentado o de pie."},
-        {"5", "Curl de bíceps", "Bíceps", "Flexión de codo con mancuernas o barra."},
-        {"6", "Extensión de tríceps", "Tríceps", "Extensión de codo en polea o con mancuerna."},
-    };
-
-    table->setRowCount(static_cast<int>(sizeof(rows) / sizeof(rows[0])));
-    for (int row = 0; row < table->rowCount(); ++row) {
-        const QString values[] = {
-            QString::fromUtf8(rows[row].id),
-            QString::fromUtf8(rows[row].name),
-            QString::fromUtf8(rows[row].group),
-            QString::fromUtf8(rows[row].description),
-        };
-        for (int column = 0; column < 4; ++column) {
-            table->setItem(row, column, new QTableWidgetItem(values[column]));
-        }
-        const auto actions = theme::makeTableActions(table);
-        connect(actions.edit, &QPushButton::clicked, this, [this]() {
-            theme::showDemoNotice(this, QStringLiteral("Editar ejercicio: implementación pendiente."));
-        });
-        connect(actions.remove, &QPushButton::clicked, this, [this]() {
-            theme::showDemoNotice(this, QStringLiteral("Eliminar ejercicio: implementación pendiente."));
-        });
-        table->setCellWidget(row, 4, actions.widget);
+    if (!m_table || !m_searchEdit || !m_groupCombo || !m_categoryGroup) {
+        return;
     }
-    table->setMinimumHeight(280);
+
+    const core::TrainingCategory category =
+            core::categoryFromFilterIndex(m_categoryGroup->checkedId());
+    const core::MuscleGroup group =
+            core::muscleGroupFromLabel(m_groupCombo->currentText());
+    const QVector<core::Exercise> exercises =
+            m_session->filterExercises(category, m_searchEdit->text(), group);
+
+    fillTable(exercises);
+
+    if (m_tableTitle) {
+        m_tableTitle->setText(QStringLiteral("Ejercicios (%1)").arg(exercises.size()));
+    }
+    if (m_filterHint) {
+        QString hint = QStringLiteral("Filtro: %1 · grupo: %2")
+                .arg(core::categoryLabel(category), m_groupCombo->currentText());
+        if (!m_searchEdit->text().trimmed().isEmpty()) {
+            hint += QStringLiteral(" · búsqueda: \"%1\"").arg(m_searchEdit->text().trimmed());
+        }
+        m_filterHint->setText(hint);
+    }
+}
+
+void EjerciciosWidget::fillTable(const QVector<core::Exercise> &exercises)
+{
+    m_table->setRowCount(exercises.size());
+    for (int row = 0; row < exercises.size(); ++row) {
+        const core::Exercise &exercise = exercises.at(row);
+
+        auto *idItem = new QTableWidgetItem(exercise.id);
+        auto *nameItem = new QTableWidgetItem(exercise.name);
+        auto *groupItem = new QTableWidgetItem(core::muscleGroupLabel(exercise.muscleGroup));
+        auto *categoryItem = new QTableWidgetItem(
+            core::categoryLabel(exercise.category).toUpper());
+        auto *descriptionItem = new QTableWidgetItem(exercise.description);
+
+        QFont categoryFont = categoryItem->font();
+        categoryFont.setBold(true);
+        categoryItem->setFont(categoryFont);
+        switch (exercise.category) {
+        case core::TrainingCategory::Push:
+            categoryItem->setForeground(theme::color::red());
+            break;
+        case core::TrainingCategory::Pull:
+            categoryItem->setForeground(theme::color::brightRed());
+            break;
+        case core::TrainingCategory::Legs:
+            categoryItem->setForeground(theme::color::orange());
+            break;
+        default:
+            categoryItem->setForeground(theme::color::muted());
+            break;
+        }
+
+        m_table->setItem(row, 0, idItem);
+        m_table->setItem(row, 1, nameItem);
+        m_table->setItem(row, 2, groupItem);
+        m_table->setItem(row, 3, categoryItem);
+        m_table->setItem(row, 4, descriptionItem);
+
+        const auto actions = theme::makeTableActions(m_table);
+        connect(actions.edit, &QPushButton::clicked, this, [this, exercise]() {
+            ExerciseDialog dialog(m_session, this, &exercise);
+            dialog.exec();
+        });
+        connect(actions.remove, &QPushButton::clicked, this, [this, exercise]() {
+            if (QMessageBox::question(this, QStringLiteral("Archivar ejercicio"),
+                QStringLiteral("¿Archivar %1? Se conservará en las rutinas y el historial existentes.")
+                    .arg(exercise.name), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+            if (!m_session->archiveExercise(exercise.id)) {
+                QMessageBox::warning(this, QStringLiteral("No se pudo archivar"), m_session->lastError());
+            }
+        });
+        m_table->setCellWidget(row, 5, actions.widget);
+    }
+    m_table->setMinimumHeight(280);
 }
 
 void EjerciciosWidget::openNewExerciseDialog()
 {
-    ExerciseDialog dialog(this);
+    ExerciseDialog dialog(m_session, this);
     dialog.exec();
 }
 
@@ -180,7 +264,15 @@ void EjerciciosWidget::clearFilters()
     if (m_groupCombo) {
         m_groupCombo->setCurrentIndex(0);
     }
-    theme::showDemoNotice(this, QStringLiteral("Filtros reiniciados visualmente (sin búsqueda real)."));
+    if (m_categoryGroup) {
+        if (QAbstractButton *button = m_categoryGroup->button(0)) {
+            button->setChecked(true);
+        }
+    }
+    applyFilters();
+    if (m_filterHint) {
+        m_filterHint->setText(QStringLiteral("Filtros reiniciados · catálogo completo"));
+    }
 }
 
 } // namespace gymtrack

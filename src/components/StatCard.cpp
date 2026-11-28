@@ -53,11 +53,8 @@ StatCard::StatCard(const QString &title,
                              .pixmap(QSize(22, 22)));
     setIconAccent(accent);
 
-    auto *badge = theme::demoBadge(this);
-
     topRow->addWidget(m_iconBox);
     topRow->addStretch(1);
-    topRow->addWidget(badge, 0, Qt::AlignTop);
 
     m_valueLabel = new QLabel(value, this);
     m_valueLabel->setObjectName(QStringLiteral("statValue"));
