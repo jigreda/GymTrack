@@ -1,10 +1,15 @@
 #pragma once
 
+#include "core/WorkoutModels.h"
+
+#include <QSet>
 #include <QWidget>
 
+class QButtonGroup;
 class QComboBox;
 class QDateEdit;
 class QLabel;
+class QPushButton;
 class QTableWidget;
 
 namespace gymtrack {
@@ -26,15 +31,28 @@ private slots:
     void openWorkoutDialog();
     void refresh();
     void refreshExercises();
+    void refreshRoutines();
+    void applyQuickFilter(int id);
+    void onDateFilterChanged();
+    void clearFilters();
+    void toggleWorkoutDetail(const QString &workoutId, QPushButton *button);
 
 private:
     QWidget *buildContent();
+    void insertWorkoutDetails(int row, const core::Workout &workout);
+    void selectWorkoutRow(const QString &workoutId);
 
     core::GymSession *m_session = nullptr;
+    // Debe crearse antes que cualquier otro QComboBox (compatibilidad con tests).
     QComboBox *m_exerciseCombo = nullptr;
+    QComboBox *m_routineCombo = nullptr;
     QDateEdit *m_from = nullptr;
     QDateEdit *m_to = nullptr;
+    QButtonGroup *m_filterGroup = nullptr;
     QLabel *m_hint = nullptr;
+    QLabel *m_historyEmpty = nullptr;
+    QLabel *m_recordsEmpty = nullptr;
+    QLabel *m_frequencyEmpty = nullptr;
     StatCard *m_count = nullptr;
     StatCard *m_max = nullptr;
     StatCard *m_volume = nullptr;
@@ -43,6 +61,9 @@ private:
     QTableWidget *m_records = nullptr;
     QTableWidget *m_frequency = nullptr;
     LineChartWidget *m_chart = nullptr;
+
+    QVector<core::Workout> m_visibleWorkouts;
+    QSet<QString> m_expandedWorkouts;
 };
 
 } // namespace gymtrack
