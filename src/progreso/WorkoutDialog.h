@@ -7,10 +7,12 @@
 class QComboBox;
 class QDateEdit;
 class QDoubleSpinBox;
+class QFrame;
 class QLabel;
+class QPlainTextEdit;
+class QPushButton;
 class QSpinBox;
 class QTableWidget;
-class QPlainTextEdit;
 
 namespace gymtrack {
 namespace core {
@@ -37,6 +39,14 @@ private:
     void addSet();
     void appendRow(const QString &exerciseId, const QString &name, const core::WorkoutSet &set);
     void saveWorkout();
+    void refreshSummary();
+    void refreshComparison();
+    void refreshTargetAndPrevious(bool applySuggestions = true);
+    void updateSaveState();
+    bool hasDuplicateSetNumbers() const;
+    qint64 draftMaxWeightGramsForExercise(const QString &exerciseId) const;
+    void centerOnParent();
+
     core::Workout m_workout;
     bool m_editing = false;
     int m_previousRoutineIndex = 0;
@@ -51,6 +61,14 @@ private:
     QSpinBox *m_setSpin = nullptr;
     QSpinBox *m_repsSpin = nullptr;
     QDoubleSpinBox *m_weightSpin = nullptr;
+
+    QLabel *m_targetLabel = nullptr;
+    QLabel *m_previousLabel = nullptr;
+    QLabel *m_comparisonLabel = nullptr;
+    QLabel *m_comparisonNoteLabel = nullptr;
+    QLabel *m_summaryLabel = nullptr;
+    QLabel *m_emptyStateLabel = nullptr;
+    QPushButton *m_saveButton = nullptr;
 };
 
 } // namespace gymtrack
