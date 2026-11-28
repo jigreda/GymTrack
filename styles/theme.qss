@@ -326,7 +326,8 @@ QPushButton {
     font-family: "Segoe UI", "Arial";
 }
 
-QPushButton#primaryButton {
+QPushButton#primaryButton,
+QPushButton#addWorkoutSet {
     background-color: #E71932;
     background-image: qlineargradient(x1:0, y1:0, x2:1, y2:0,
                                       stop:0 #E71932, stop:1 #FF243D);
@@ -338,23 +339,30 @@ QPushButton#primaryButton {
     font-weight: 700;
 }
 
-QPushButton#primaryButton:hover {
+QPushButton#primaryButton:hover,
+QPushButton#addWorkoutSet:hover {
     background-image: qlineargradient(x1:0, y1:0, x2:1, y2:0,
                                       stop:0 #FF243D, stop:1 #E71932);
 }
 
-QPushButton#primaryButton:pressed {
+QPushButton#primaryButton:pressed,
+QPushButton#addWorkoutSet:pressed {
     background-image: none;
     background-color: #7A1020;
 }
 
-QPushButton#primaryButton:disabled {
+QPushButton#primaryButton:disabled,
+QPushButton#addWorkoutSet:disabled {
     background-image: none;
     background-color: #202020;
     color: #6E6E6E;
 }
 
-QPushButton#ghostButton {
+QPushButton#ghostButton,
+QPushButton#clearProgressFilters,
+QPushButton#routineDuplicate,
+QPushButton#routineMoveUp,
+QPushButton#routineMoveDown {
     background-color: #1A1A1A;
     color: #D6D6D6;
     border: 1px solid #303030;
@@ -364,18 +372,30 @@ QPushButton#ghostButton {
     font-weight: 600;
 }
 
-QPushButton#ghostButton:hover {
+QPushButton#ghostButton:hover,
+QPushButton#clearProgressFilters:hover,
+QPushButton#routineDuplicate:hover,
+QPushButton#routineMoveUp:hover,
+QPushButton#routineMoveDown:hover {
     background-color: #202020;
     border-color: #E71932;
     color: #FFFFFF;
 }
 
-QPushButton#ghostButton:pressed {
+QPushButton#ghostButton:pressed,
+QPushButton#clearProgressFilters:pressed,
+QPushButton#routineDuplicate:pressed,
+QPushButton#routineMoveUp:pressed,
+QPushButton#routineMoveDown:pressed {
     background-color: #E71932;
     color: #FFFFFF;
 }
 
-QPushButton#ghostButton:disabled {
+QPushButton#ghostButton:disabled,
+QPushButton#clearProgressFilters:disabled,
+QPushButton#routineDuplicate:disabled,
+QPushButton#routineMoveUp:disabled,
+QPushButton#routineMoveDown:disabled {
     background-color: #101010;
     color: #4A4A4A;
     border-color: #242424;
