@@ -20,6 +20,9 @@ qt_standard_project_setup()
 
 # Capa de dominio reutilizable por la interfaz y por las pruebas.
 set(GYMTRACK_CORE_SOURCES
+    src/persistence/Database.h
+    src/persistence/Database.cpp
+    src/persistence/Sql.h
     src/core/TrainingTypes.h
     src/core/TrainingTypes.cpp
     src/core/ExerciseCatalog.h
