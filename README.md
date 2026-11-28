@@ -1,257 +1,169 @@
 # GymTrack — PowerPulse Dashboard
 
-**GymTrack** es una aplicación de escritorio para gestionar ejercicios de gimnasio, organizar rutinas y registrar el progreso de los entrenamientos.
+Aplicación de escritorio en **C++17 y Qt 6 Widgets** para organizar rutinas,
+registrar entrenamientos y consultar el progreso real de un perfil local.
 
-Este repositorio contiene la **primera etapa del proyecto**: el **cascará visual** de la interfaz gráfica, inspirado en el diseño **PowerPulse Dashboard**.
+## Estado actual
 
-> ⚠️ **Estado actual:** interfaz navegable con datos ficticios.  
-> ❌ No hay lógica de negocio, CRUD, persistencia, SQLite ni autenticación.
+- Catálogo inicial de ejercicios clasificados en Push/Pull/Legs.
+- Alta, edición, búsqueda, filtros y archivado de ejercicios.
+- Creación y edición de rutinas con selección manual de ejercicios.
+- Objetivos de series, repeticiones y peso independientes del entrenamiento realizado.
+- Registro de varios ejercicios y series por entrenamiento; edición y eliminación del historial.
+- Persistencia local con **SQLite mediante Qt SQL**, sin servidor.
+- Estadísticas, récords y gráficos derivados del historial, sin entrenamientos ficticios.
+- Tutorial de bienvenida con preferencias independientes en `QSettings`.
 
----
+Una instalación nueva contiene el catálogo inicial, pero **cero rutinas y cero
+entrenamientos**. Desde Rutinas se pueden importar plantillas editables de Push,
+Pull, Legs y Full Body. Importarlas nunca genera progreso ficticio.
 
-## 1. Descripción del proyecto
+## Requisitos
 
-La aplicación está construida de forma nativa con **C++17** y **Qt 6 Widgets**. El objetivo de esta etapa es entregar una base visual moderna, modular y preparada para que cada integrante conecte posteriormente su módulo con la lógica de negocio y SQLite.
+- CMake 3.20 o superior y compilador C++17.
+- Qt 6 con los módulos `Core`, `Gui`, `Widgets`, `Svg`, `SvgWidgets` y **`Sql`**.
+- Controlador **QSQLITE** del mismo kit de Qt.
+- Módulo `Test` para compilar las pruebas (habilitadas por defecto).
 
-La interfaz presenta:
+En Windows se puede usar Qt Creator con MinGW-w64 o MSVC. Todos los componentes
+de Qt deben corresponder al mismo kit y arquitectura.
 
-- Barra lateral izquierda con navegación funcional.
-- Barra superior con título de pantalla, búsqueda visual, notificaciones y avatar.
-- Cuatro pantallas: Inicio, Ejercicios, Rutinas y Progreso.
-- Estilo oscuro deportivo con acentos rojos y naranjas.
-- Tarjetas, tablas oscuras, gráficos decorativos y formularios visuales.
+### Compilación
 
----
+Desde Qt Creator: abrir `CMakeLists.txt`, seleccionar el kit, configurar, compilar
+y ejecutar.
 
-## 2. Objetivo
+Con CMake:
 
-Proporcionar una estructura inicial sólida sobre la cual se implementarán después:
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
 
-- Gestión de ejercicios.
-- Gestión de rutinas.
-- Seguimiento de entrenamientos y progreso.
-- Persistencia con SQLite mediante Qt SQL.
-
-En esta etapa **solo se implementa la interfaz gráfica**.
-
----
-
-## 3. Tecnologías utilizadas
-
-| Componente | Tecnología |
-|---|---|
-| Lenguaje | C++17 |
-| Interfaz | Qt 6 Widgets |
-| Estilos | Qt Style Sheets (QSS) |
-| Gráficos decorativos | `QPainter` y `QSvgRenderer` |
-| Compilación | CMake 3.20+ |
-| Recursos | Qt Resource System (`.qrc`) |
-| Control de versiones | Git / GitHub |
-| SO objetivo | Windows 10/11 |
-
-**No se utilizan** QML, Qt Quick, Electron, React, HTML/CSS, JavaScript, Python ni frameworks web.
-
----
-
-## 4. Requisitos para compilar
-
-- CMake 3.20 o superior.
-- Qt 6.2 o superior con los módulos:
-  - `Qt6::Core`
-  - `Qt6::Gui`
-  - `Qt6::Widgets`
-  - `Qt6::Svg`
-  - `Qt6::SvgWidgets`
-- Compilador compatible con C++17:
-  - MinGW-w64 (recomendado con el kit de Qt).
-  - MSVC 2019/2022 también es compatible.
-
-En el entorno de desarrollo se utilizó:
-
-- Qt 6.12.0 (kit `mingw_64`).
-- CMake 3.29.2.
-- MinGW-w64 13.1.0 incluido con Qt.
-- Ninja / MinGW Makefiles.
-
----
-
-## 5. Instrucciones para Windows
-
-### Opción A: Qt Creator (recomendado)
-
-1. Abrir Qt Creator.
-2. `File > Open File or Project...`.
-3. Seleccionar `GymTrack/CMakeLists.txt`.
-4. Elegir un kit de Qt 6 con compilador MinGW 64-bit.
-5. Configurar la carpeta de compilación (por ejemplo, `build`).
-6. Hacer clic en **Configure Project**.
-7. Compilar con `Ctrl + B`.
-8. Ejecutar con `Ctrl + R`.
-
-### Opción B: Terminal con MinGW + Ninja
-
-Desde una terminal de Qt (o con el PATH del kit configurado):
+Si CMake no encuentra Qt, indicar el prefijo del kit, por ejemplo en Windows:
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="C:\Qt\6.12.0\mingw_64"
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="C:\Qt\6.12.0\mingw_64" -DBUILD_TESTING=ON
 cmake --build build
+ctest --test-dir build --output-on-failure
 .\build\GymTrack.exe
 ```
 
-### Opción C: Terminal con MinGW Makefiles
+Para generadores multiconfiguración, añadir `--config Debug` al build y
+`-C Debug` a CTest. Para compilar sin pruebas: `-DBUILD_TESTING=OFF`.
+
+### Distribución en Windows
+
+Ejecutar `windeployqt` del mismo kit sobre el ejecutable distribuido:
 
 ```powershell
-cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_PREFIX_PATH="C:\Qt\6.12.0\mingw_64"
-cmake --build build
-.\build\GymTrack.exe
+windeployqt --release .\dist\GymTrack.exe
 ```
 
-Si el ejecutable no encuentra DLLs de Qt, agregar al PATH:
+Comprobar que se incluye `sqldrivers/qsqlite.dll` (o su variante Debug) y las
+dependencias de Qt SQL. Probar el paquete en una máquina sin el entorno de Qt.
+Si el controlador falta o la base no puede abrirse/migrarse, la aplicación
+muestra un error y no sustituye los datos por una base vacía.
 
-```powershell
-$env:PATH = "C:\Qt\6.12.0\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;$env:PATH"
+## Primer entrenamiento
+
+1. En **Ejercicios**, utiliza el catálogo o crea ejercicios personalizados.
+2. En **Rutinas**, crea una rutina vacía y selecciona sus ejercicios; también
+   puedes importar las plantillas opcionales.
+3. En **Progreso**, pulsa **Registrar entrenamiento** y elige rutina o
+   **Entrenamiento libre**.
+4. Selecciona un ejercicio, introduce número de serie, repeticiones y peso, y
+   pulsa **Agregar serie**. Repite para cada serie/ejercicio.
+5. Revisa o modifica los valores en la tabla y pulsa **Guardar entrenamiento**.
+   Cancelar descarta el borrador; cambiar de rutina pide confirmar su descarte.
+6. Consulta Inicio y Progreso. Los filtros por fecha son inclusivos y se pueden
+   combinar con un ejercicio, incluidos los archivados.
+
+Cada fila del historial representa una serie. Sus acciones de editar/eliminar
+afectan al **entrenamiento completo**, no solo a esa fila. Eliminar requiere
+confirmación y elimina permanentemente todas sus series.
+
+## Almacenamiento y respaldo
+
+La base `gymtrack.sqlite` se guarda en:
+
+```cpp
+QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
 ```
 
-También puede utilizarse `windeployqt` para generar una carpeta distribuible.
+Con la organización y aplicación actuales, las ubicaciones habituales son:
 
----
+- Windows: `%LOCALAPPDATA%\GymTrack\GymTrack\gymtrack.sqlite`.
+- Linux: `${XDG_DATA_HOME:-~/.local/share}/GymTrack/GymTrack/gymtrack.sqlite`.
 
-## 6. Estructura de carpetas
+No se escribe en el directorio del ejecutable ni en el repositorio. Los archivos
+de base de datos están excluidos de Git.
+
+**Respaldo manual:** cerrar todas las instancias de GymTrack y copiar el archivo
+a una ubicación segura. Para restaurar, cerrar la aplicación, respaldar la base
+actual y reemplazarla por la copia. No copiar una base abierta sin usar la API de
+respaldo de SQLite. El tutorial utiliza `QSettings`, no este archivo.
+
+No hay autenticación, cifrado, sincronización ni perfiles seleccionables. El
+archivo contiene información personal: protegerlo con los permisos y mecanismos
+de seguridad del sistema operativo. No utilizar varias instancias simultáneas:
+las vistas mantienen una caché local y no se sincronizan entre procesos.
+
+## Arquitectura
 
 ```text
-GymTrack/
-├── CMakeLists.txt
-├── README.md
-├── .gitignore
-│
-├── assets/
-│   ├── icons/               Iconos SVG reutilizables
-│   ├── images/              Ilustración deportiva decorativa
-│   └── resources.qrc        Recursos embebidos (QSS, iconos, imagen)
-│
-├── styles/
-│   └── theme.qss            Hoja de estilos centralizada
-│
-└── src/
-    ├── main.cpp
-    ├── MainWindow.h / .cpp
-    │
-    ├── components/
-    │   ├── Theme.h / .cpp            Paleta, iconos, sombras y helpers
-    │   ├── StyledButton.h / .cpp     Botones reutilizables
-    │   ├── SidebarWidget.h / .cpp    Navegación lateral
-    │   ├── StatCard.h / .cpp         Tarjetas de estadísticas
-    │   ├── SectionHeader.h / .cpp    Encabezados de módulo
-    │   ├── RoutineCard.h / .cpp      Tarjetas de rutina seleccionables
-    │   └── LineChartWidget.h / .cpp  Gráfico decorativo con QPainter
-    │
-    ├── dashboard/
-    │   ├── DashboardWidget.h / .cpp
-    │   └── DashboardBanner.h / .cpp
-    │
-    ├── ejercicios/
-    │   ├── EjerciciosWidget.h / .cpp
-    │   └── ExerciseDialog.h / .cpp
-    │
-    ├── rutinas/
-    │   ├── RutinasWidget.h / .cpp
-    │   └── RoutineDialogs.h / .cpp
-    │
-    └── progreso/
-        ├── ProgresoWidget.h / .cpp
-        └── WorkoutDialog.h / .cpp
+src/
+├── core/           Modelos, clasificación, validaciones y fachada GymSession
+├── persistence/    Conexión SQLite, migración y repositorios
+├── services/       Filtros y cálculo de estadísticas
+├── components/     Componentes gráficos reutilizables
+├── dashboard/      Resumen, rutinas y récords reales
+├── ejercicios/     Catálogo y formularios
+├── rutinas/        Constructor y configuración de rutinas
+├── progreso/       Registro multiserie, historial y gráficos
+└── tutorial/       Guía interactiva
+tests/              Pruebas Qt Test, SQL, interfaz y reinicio entre procesos
 ```
 
----
+Las pantallas comparten `GymSession`. Las operaciones se confirman en SQLite
+antes de actualizar la caché y emitir señales. Cada rutina o entrenamiento se
+guarda de forma atómica. El constructor de `GymSession` sin ruta crea una base
+SQLite en memoria para pruebas/previsualizaciones; la aplicación utiliza una
+ruta persistente explícita.
 
-## 7. Descripción de las pantallas
+Detalles del esquema, migraciones y métricas: [docs/DATABASE.md](docs/DATABASE.md).
 
-### 7.1 Inicio — Dashboard
+## Pruebas
 
-Pantalla principal más cercana a la referencia visual:
+CTest ejecuta las pantallas con `QT_QPA_PLATFORM=offscreen`. Las pruebas usan
+bases en memoria o directorios temporales; no abren la base personal.
 
-- Banner deportivo con composición decorativa local.
-- Tarjetas de estadísticas: 24 ejercicios, 4 rutinas y 18 entrenamientos.
-- Tarjetas de rutinas Push, Pull y Legs.
-- Gráfico decorativo de evolución de fuerza.
-- Tabla de entrenamientos recientes con acciones visuales.
+Cobertura:
 
-### 7.2 Ejercicios — Wilber
+- Catálogo PPL, selección manual, navegación y tutorial.
+- Creación, reapertura, versión del esquema y controlador QSQLITE.
+- Rollback de migraciones y escrituras fallidas.
+- Restricciones, claves foráneas y borrado en cascada del entrenamiento.
+- Preservación del historial al renombrar, editar o archivar.
+- Precisión de pesos en gramos, series múltiples y cancelación.
+- Métricas con datos conocidos y filtros inclusivos.
+- Persistencia tras finalizar un proceso y abrir otro.
 
-- Encabezado con botón `+ Nuevo ejercicio`.
-- Búsqueda visual, filtro por grupo muscular y botón `Limpiar filtros`.
-- Tabla con seis ejercicios ficticios.
-- Botones visuales de editar y eliminar.
-- Diálogo visual para agregar/editar ejercicios.
+Verificado en Linux con Qt 6.12.1, incluyendo AddressSanitizer/UndefinedBehaviorSanitizer
+(detección de fugas desactivada en esa ejecución). El despliegue nativo en
+Windows debe validarse en el kit y máquina de destino.
 
-### 7.3 Rutinas — Diego
+## Organización del proyecto
 
-- Encabezado con botón `+ Nueva rutina`.
-- Panel izquierdo con tarjetas Push, Pull, Legs y Full Body.
-- Panel derecho con detalle de la rutina seleccionada.
-- Tabla de ejercicios con series, repeticiones y peso objetivo.
-- Controles visuales: agregar/quitar ejercicio, editar/eliminar rutina y guardar cambios.
-- Diálogos visuales para crear/editar rutinas y configurar ejercicios.
+Se mantiene la separación original de módulos:
 
-### 7.4 Progreso — Jaime
+| Integrante | Módulo |
+|---|---|
+| Wilber | `src/ejercicios/` |
+| Diego | `src/rutinas/` |
+| Jaime | `src/progreso/` |
 
-- Encabezado con botón `+ Registrar entrenamiento`.
-- Tarjetas: 18 entrenamientos, 100 kg y Push.
-- Filtros visuales por fecha y ejercicio.
-- Historial de entrenamientos con acciones visuales.
-- Gráfico de evolución de peso y tabla de peso máximo.
-- Diálogo visual para registrar entrenamientos con serie, repeticiones y peso.
-
----
-
-## 8. Funciones implementadas actualmente
-
-✅ Navegación funcional entre las cuatro pantallas mediante `QStackedWidget`.  
-✅ Sidebar con botón activo resaltado y estados hover/pressed.  
-✅ Barra superior con título dinámico, búsqueda visual, notificaciones y avatar.  
-✅ Aplicación de estilos centralizada en `styles/theme.qss`.  
-✅ Tarjetas, tablas, gráficos y diálogos visuales.  
-✅ Diálogos que pueden abrirse y cerrarse.  
-✅ Layouts responsivos con `QScrollArea`.  
-✅ Avisos demostrativos al intentar acciones de datos.  
-✅ Iconos SVG embebidos con Qt Resource System.
-
----
-
-## 9. Funcionalidades pendientes
-
-❌ CRUD real de ejercicios, rutinas y entrenamientos.  
-❌ Filtrado y búsqueda reales.  
-❌ Cálculo de estadísticas.  
-❌ Persistencia con SQLite / Qt SQL.  
-❌ Validaciones de formularios.  
-❌ Autenticación o gestión de usuarios.  
-❌ Configuración de la aplicación.  
-
-Todos los datos mostrados son **ficticios** y no se guardan al cerrar la aplicación.
-
----
-
-## 10. División del trabajo
-
-| Integrante | Módulo | Ruta | Responsabilidades futuras |
-|---|---|---|---|
-| **Wilber** | Ejercicios | `src/ejercicios/` | W1–W6: alta, búsqueda, filtros, edición y eliminación de ejercicios. |
-| **Diego** | Rutinas | `src/rutinas/` | D1–D6: creación, edición y organización de rutinas y sus ejercicios. |
-| **Jaime** | Progreso | `src/progreso/` | J1–J6: registro de entrenamientos, historial, filtros y estadísticas. |
-
-Las futuras ramas serán:
-
-- `feature/ejercicios`
-- `feature/rutinas`
-- `feature/progreso`
-
-Cada módulo está separado para poder evolucionar sin reescribir el resto de la interfaz.
-
----
-
-## 11. Repositorio
-
-- Remoto: `https://github.com/jigreda/GymTrack.git`
-- Rama principal: `main`
-- Commit inicial: `feat: implementar interfaz inicial de GymTrack`
+Repositorio: <https://github.com/jigreda/GymTrack.git>. Rama principal: `main`.
+La integración de persistencia se desarrolla en `feature/database`, con commits
+Conventional Commits en español.

@@ -6,6 +6,7 @@
 #include "Theme.h"
 #include "core/ExerciseCatalog.h"
 #include "core/TrainingTypes.h"
+#include "core/GymSession.h"
 
 #include <QButtonGroup>
 #include <QComboBox>
@@ -19,12 +20,21 @@
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
+#include <QMessageBox>
 
 namespace gymtrack {
 
 EjerciciosWidget::EjerciciosWidget(QWidget *parent)
-    : QWidget(parent)
+    : EjerciciosWidget(nullptr, parent)
 {
+}
+
+EjerciciosWidget::EjerciciosWidget(core::GymSession *session, QWidget *parent)
+    : QWidget(parent)
+    , m_session(session)
+{
+    if (!m_session) m_session = new core::GymSession(this);
+    connect(m_session, &core::GymSession::exercisesChanged, this, &EjerciciosWidget::applyFilters);
     setObjectName(QStringLiteral("mainBackground"));
 
     auto *root = new QVBoxLayout(this);
@@ -135,12 +145,11 @@ QWidget *EjerciciosWidget::buildContent()
     auto *tableHeader = new QHBoxLayout();
     m_tableTitle = new QLabel(QStringLiteral("Ejercicios"), tablePanel);
     m_tableTitle->setObjectName(QStringLiteral("panelTitle"));
-    m_filterHint = new QLabel(QStringLiteral("Filtros activos · catálogo de demostración"), tablePanel);
+    m_filterHint = new QLabel(QStringLiteral("Filtros activos · catálogo local"), tablePanel);
     m_filterHint->setObjectName(QStringLiteral("mutedLabel"));
     tableHeader->addWidget(m_tableTitle);
     tableHeader->addWidget(m_filterHint);
     tableHeader->addStretch(1);
-    tableHeader->addWidget(theme::demoBadge(tablePanel));
 
     m_table = new QTableWidget(tablePanel);
     theme::configureTable(m_table,
@@ -169,7 +178,7 @@ void EjerciciosWidget::applyFilters()
     const core::MuscleGroup group =
             core::muscleGroupFromLabel(m_groupCombo->currentText());
     const QVector<core::Exercise> exercises =
-            core::ExerciseCatalog::filter(category, m_searchEdit->text(), group);
+            m_session->filterExercises(category, m_searchEdit->text(), group);
 
     fillTable(exercises);
 
@@ -224,11 +233,17 @@ void EjerciciosWidget::fillTable(const QVector<core::Exercise> &exercises)
         m_table->setItem(row, 4, descriptionItem);
 
         const auto actions = theme::makeTableActions(m_table);
-        connect(actions.edit, &QPushButton::clicked, this, [this]() {
-            theme::showDemoNotice(this, QStringLiteral("Editar ejercicio: implementación pendiente."));
+        connect(actions.edit, &QPushButton::clicked, this, [this, exercise]() {
+            ExerciseDialog dialog(m_session, this, &exercise);
+            dialog.exec();
         });
-        connect(actions.remove, &QPushButton::clicked, this, [this]() {
-            theme::showDemoNotice(this, QStringLiteral("Eliminar ejercicio: implementación pendiente."));
+        connect(actions.remove, &QPushButton::clicked, this, [this, exercise]() {
+            if (QMessageBox::question(this, QStringLiteral("Archivar ejercicio"),
+                QStringLiteral("¿Archivar %1? Se conservará en las rutinas y el historial existentes.")
+                    .arg(exercise.name), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+            if (!m_session->archiveExercise(exercise.id)) {
+                QMessageBox::warning(this, QStringLiteral("No se pudo archivar"), m_session->lastError());
+            }
         });
         m_table->setCellWidget(row, 5, actions.widget);
     }
@@ -237,7 +252,7 @@ void EjerciciosWidget::fillTable(const QVector<core::Exercise> &exercises)
 
 void EjerciciosWidget::openNewExerciseDialog()
 {
-    ExerciseDialog dialog(this);
+    ExerciseDialog dialog(m_session, this);
     dialog.exec();
 }
 

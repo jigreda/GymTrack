@@ -40,8 +40,8 @@ private:
     QWidget *buildContent();
     void rebuildRoutineCards();
     void refreshDetail(int index);
-    core::Routine *currentRoutine();
     const core::Routine *currentRoutine() const;
+    bool persistRoutine(const core::Routine &routine);
     QString currentRoutineId() const;
     void addExerciseFromConfig(const core::RoutineExercise &config);
     void editExerciseInRoutine(const QString &exerciseId);

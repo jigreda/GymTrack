@@ -38,7 +38,7 @@ DashboardBanner::DashboardBanner(QWidget *parent)
     subtitle->setWordWrap(true);
     subtitle->setMaximumWidth(590);
 
-    auto *hint = new QLabel(QStringLiteral("INTERFAZ DEMOSTRATIVA · DATOS FICTICIOS"), this);
+    auto *hint = new QLabel(QStringLiteral("PERFIL LOCAL · HISTORIAL GUARDADO EN TU EQUIPO"), this);
     hint->setObjectName(QStringLiteral("fieldHint"));
     hint->setMaximumWidth(560);
 

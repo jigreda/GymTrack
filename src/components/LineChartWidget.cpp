@@ -67,6 +67,11 @@ void LineChartWidget::paintEvent(QPaintEvent *event)
             maxValue = qMax(maxValue, value);
         }
     }
+    if (first) {
+        painter.setPen(QColor(QStringLiteral("#AAAAAA")));
+        painter.drawText(plot, Qt::AlignCenter, QStringLiteral("Sin datos. Registra tu primer entrenamiento."));
+        return;
+    }
     if (qFuzzyCompare(minValue, maxValue)) {
         minValue -= 5.0;
         maxValue += 5.0;
@@ -179,7 +184,7 @@ void LineChartWidget::paintEvent(QPaintEvent *event)
         }
     }
 
-    // Marca de demo.
+    // Métrica y unidad del gráfico.
     if (!m_caption.isEmpty()) {
         QFont captionFont = painter.font();
         captionFont.setPointSize(8);

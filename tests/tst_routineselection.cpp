@@ -25,6 +25,15 @@ private slots:
     void editingPreservesExistingExercises();
     void workoutUsesOnlyRoutineExercises();
     void sessionKeepsManualSelection();
+    void editingPreservesGramPrecision()
+    {
+        auto original = RoutineCatalog::demoRoutines().first();
+        original.exercises[0].weightKg = 12.125;
+        RoutineDialog dialog(original);
+        QVERIFY(QMetaObject::invokeMethod(&dialog, "saveRoutine", Qt::DirectConnection));
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        QCOMPARE(dialog.routine().exercises.first().weightKg, 12.125);
+    }
 };
 
 void RoutineSelectionTest::newRoutineStartsEmpty()
@@ -105,6 +114,7 @@ void RoutineSelectionTest::editingPreservesExistingExercises()
 void RoutineSelectionTest::workoutUsesOnlyRoutineExercises()
 {
     GymSession session;
+    QVERIFY(session.upsertRoutine(RoutineCatalog::demoRoutines().first()));
     const Routine *push = session.findRoutine(QStringLiteral("routine-push"));
     QVERIFY(push);
 

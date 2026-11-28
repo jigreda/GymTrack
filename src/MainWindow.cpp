@@ -3,6 +3,7 @@
 #include "Theme.h"
 #include "core/GymSession.h"
 #include "core/TutorialPreferences.h"
+#include "persistence/Database.h"
 #include "components/SidebarWidget.h"
 #include "dashboard/DashboardWidget.h"
 #include "ejercicios/EjerciciosWidget.h"
@@ -39,7 +40,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
     setMinimumSize(QSize(1100, 700));
     resize(QSize(1440, 900));
-    m_session = new gymtrack::core::GymSession(this);
+    m_session = new gymtrack::core::GymSession(gymtrack::persistence::Database::defaultPath(), this);
     buildUi();
     m_stack->setCurrentIndex(0);
     updateTopBar(0);
@@ -80,7 +81,7 @@ void MainWindow::buildUi()
     titleColumn->setSpacing(2);
     m_screenTitle = new QLabel(QStringLiteral("Inicio"), topBar);
     m_screenTitle->setObjectName(QStringLiteral("topbarTitle"));
-    m_screenSubtitle = new QLabel(QStringLiteral("Panel general · datos demostrativos"), topBar);
+    m_screenSubtitle = new QLabel(QStringLiteral("Panel general · perfil local"), topBar);
     m_screenSubtitle->setObjectName(QStringLiteral("topbarSubtitle"));
     titleColumn->addWidget(m_screenTitle);
     titleColumn->addWidget(m_screenSubtitle);
@@ -136,8 +137,10 @@ void MainWindow::buildUi()
 
     // --- Stack de pantallas ---
     m_stack = new QStackedWidget(central);
-    m_stack->addWidget(new gymtrack::DashboardWidget(m_stack));
-    m_stack->addWidget(new gymtrack::EjerciciosWidget(m_stack));
+    auto *dashboard = new gymtrack::DashboardWidget(m_session, m_stack);
+    connect(dashboard, &gymtrack::DashboardWidget::screenRequested, this, &MainWindow::showScreen);
+    m_stack->addWidget(dashboard);
+    m_stack->addWidget(new gymtrack::EjerciciosWidget(m_session, m_stack));
     m_stack->addWidget(new gymtrack::RutinasWidget(m_session, m_stack));
     m_stack->addWidget(new gymtrack::ProgresoWidget(m_session, m_stack));
 
@@ -183,10 +186,10 @@ void MainWindow::updateTopBar(int index)
         const char *subtitle;
     };
     static const ScreenInfo info[] = {
-        {"Inicio", "Panel general · datos demostrativos"},
-        {"Ejercicios", "Catálogo de ejercicios · datos demostrativos"},
-        {"Rutinas", "Organiza tus entrenamientos · datos demostrativos"},
-        {"Progreso", "Historial y evolución · datos demostrativos"},
+        {"Inicio", "Panel general · perfil local"},
+        {"Ejercicios", "Catálogo de ejercicios · SQLite"},
+        {"Rutinas", "Organiza tus entrenamientos · SQLite"},
+        {"Progreso", "Historial y evolución · SQLite"},
     };
 
     if (index < 0 || index >= 4) {

@@ -158,8 +158,8 @@ TableActions makeTableActions(QWidget *parent)
     layout->setSpacing(2);
     layout->setAlignment(Qt::AlignCenter);
 
-    auto *edit = actionButton(QStringLiteral("edit"), QStringLiteral("Editar (demo)"), container);
-    auto *remove = actionButton(QStringLiteral("trash"), QStringLiteral("Eliminar (demo)"), container);
+    auto *edit = actionButton(QStringLiteral("edit"), QStringLiteral("Editar"), container);
+    auto *remove = actionButton(QStringLiteral("trash"), QStringLiteral("Eliminar / archivar"), container);
 
     layout->addWidget(edit);
     layout->addWidget(remove);

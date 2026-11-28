@@ -172,9 +172,9 @@ void SidebarWidget::buildUi()
 
     auto *footerText = new QVBoxLayout();
     footerText->setSpacing(2);
-    auto *footerTitle = new QLabel(QStringLiteral("Modo demostración"), footerCard);
+    auto *footerTitle = new QLabel(QStringLiteral("Perfil local"), footerCard);
     footerTitle->setObjectName(QStringLiteral("footerTitle"));
-    auto *footerSubtitle = new QLabel(QStringLiteral("Datos ficticios · sin guardar"), footerCard);
+    auto *footerSubtitle = new QLabel(QStringLiteral("SQLite · guardado en tu equipo"), footerCard);
     footerSubtitle->setObjectName(QStringLiteral("footerSubtitle"));
     footerText->addWidget(footerTitle);
     footerText->addWidget(footerSubtitle);

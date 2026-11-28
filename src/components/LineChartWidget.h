@@ -7,7 +7,7 @@
 
 namespace gymtrack {
 
-/* Gráfico decorativo de líneas dibujado con QPainter (sin cálculos reales). */
+/* Gráfico de series calculadas por el servicio de estadísticas. */
 class LineChartWidget : public QWidget
 {
     Q_OBJECT
@@ -31,7 +31,7 @@ protected:
 private:
     QVector<Series> m_series;
     QStringList m_labels;
-    QString m_caption = QStringLiteral("DATOS DEMOSTRATIVOS");
+    QString m_caption;
 };
 
 } // namespace gymtrack

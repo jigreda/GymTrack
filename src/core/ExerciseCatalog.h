@@ -13,9 +13,10 @@ struct Exercise {
     MuscleGroup muscleGroup = MuscleGroup::All;
     QString description;
     TrainingCategory category = TrainingCategory::All;
+    bool archived = false;
 };
 
-/* Catálogo demostrativo único. No hay SQLite: los datos viven en el binario. */
+/* Catálogo inicial y helpers puros; las pantallas reciben el catálogo de SQLite. */
 class ExerciseCatalog
 {
 public:
@@ -23,12 +24,13 @@ public:
 
     static QVector<Exercise> filter(TrainingCategory category = TrainingCategory::All,
                                     const QString &nameSearch = QString(),
-                                    MuscleGroup group = MuscleGroup::All);
+                                    MuscleGroup group = MuscleGroup::All,
+                                    const QVector<Exercise> &catalog = all());
 
     static QVector<Exercise> byCategory(TrainingCategory category);
     static QStringList names(TrainingCategory category = TrainingCategory::All);
 
-    static const Exercise *findById(const QString &id);
+    static const Exercise *findById(const QString &id, const QVector<Exercise> &catalog = all());
     static bool contains(const QString &id);
 };
 

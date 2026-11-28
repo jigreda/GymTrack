@@ -26,27 +26,28 @@
 namespace gymtrack {
 namespace {
 
-QString exerciseDisplayName(const QString &exerciseId)
+QString exerciseDisplayName(const QString &exerciseId, const QVector<core::Exercise> &catalog)
 {
-    const core::Exercise *exercise = core::ExerciseCatalog::findById(exerciseId);
+    const core::Exercise *exercise = core::ExerciseCatalog::findById(exerciseId, catalog);
     return exercise ? exercise->name : exerciseId;
 }
 
-QString configSummary(const core::RoutineExercise &config)
+QString configSummary(const core::RoutineExercise &config, const QVector<core::Exercise> &catalog)
 {
     return QStringLiteral("%1 · %2 x %3 · %4 kg")
-            .arg(exerciseDisplayName(config.exerciseId))
+            .arg(exerciseDisplayName(config.exerciseId, catalog))
             .arg(config.sets)
             .arg(config.reps)
-            .arg(config.weightKg, 0, 'f', 0);
+            .arg(config.weightKg, 0, 'f', 3);
 }
 
 } // namespace
 
-RoutineDialog::RoutineDialog(bool editing, QWidget *parent)
+RoutineDialog::RoutineDialog(bool editing, QWidget *parent, const QVector<core::Exercise> &catalog)
     : QDialog(parent)
     , m_working(core::RoutineBuilder::createEmpty(QString(), QString(),
                                                   core::TrainingCategory::Push))
+    , m_catalog(catalog)
 {
     setObjectName(QStringLiteral("appDialog"));
     setWindowTitle(editing ? QStringLiteral("Editar rutina") : QStringLiteral("Nueva rutina"));
@@ -55,9 +56,11 @@ RoutineDialog::RoutineDialog(bool editing, QWidget *parent)
     buildUi(editing);
 }
 
-RoutineDialog::RoutineDialog(const core::Routine &routine, QWidget *parent)
+RoutineDialog::RoutineDialog(const core::Routine &routine, QWidget *parent,
+                             const QVector<core::Exercise> &catalog)
     : QDialog(parent)
     , m_working(routine)
+    , m_catalog(catalog)
 {
     setObjectName(QStringLiteral("appDialog"));
     setWindowTitle(QStringLiteral("Editar rutina"));
@@ -81,7 +84,7 @@ void RoutineDialog::buildUi(bool editing)
                                      : QStringLiteral("Crear nueva rutina"), header);
     title->setObjectName(QStringLiteral("dialogTitle"));
     auto *subtitle = new QLabel(
-        QStringLiteral("La categoría filtra las opciones; agrega ejercicios manualmente. Sin SQLite."),
+        QStringLiteral("La categoría filtra las opciones; agrega ejercicios manualmente."),
         header);
     subtitle->setObjectName(QStringLiteral("dialogSubtitle"));
     subtitle->setWordWrap(true);
@@ -131,8 +134,9 @@ void RoutineDialog::buildUi(bool editing)
     categoryRow->setSpacing(8);
     for (core::TrainingCategory category : {core::TrainingCategory::Push,
                                             core::TrainingCategory::Pull,
-                                            core::TrainingCategory::Legs}) {
-        const int id = core::filterIndexFromCategory(category);
+                                            core::TrainingCategory::Legs,
+                                            core::TrainingCategory::FullBody}) {
+        const int id = category == core::TrainingCategory::FullBody ? 4 : core::filterIndexFromCategory(category);
         auto *chip = new QPushButton(core::categoryLabel(category), availablePanel);
         chip->setObjectName(QStringLiteral("filterChip"));
         chip->setCheckable(true);
@@ -202,7 +206,7 @@ void RoutineDialog::buildUi(bool editing)
     m_weightSpin->setObjectName(QStringLiteral("formSpin"));
     m_weightSpin->setRange(0.0, 500.0);
     m_weightSpin->setSingleStep(2.5);
-    m_weightSpin->setDecimals(1);
+    m_weightSpin->setDecimals(3);
     m_weightSpin->setSuffix(QStringLiteral(" kg"));
 
     auto *setsLabel = new QLabel(QStringLiteral("Series"), selectedPanel);
@@ -266,7 +270,7 @@ void RoutineDialog::buildUi(bool editing)
     buttons->setSpacing(10);
     auto *cancel = new StyledButton(QStringLiteral("Cancelar"), QStringLiteral("close"),
                                     QStringLiteral("ghostButton"), this, 16);
-    auto *save = new StyledButton(QStringLiteral("Guardar en sesión"), QStringLiteral("save"),
+    auto *save = new StyledButton(QStringLiteral("Guardar rutina"), QStringLiteral("save"),
                                   QStringLiteral("primaryButton"), this, 16);
     cancel->setMinimumHeight(38);
     save->setMinimumHeight(38);
@@ -284,16 +288,17 @@ void RoutineDialog::buildUi(bool editing)
 
 void RoutineDialog::changeCategory(int id)
 {
-    const core::TrainingCategory newCategory = core::categoryFromFilterIndex(id);
-    if (!core::isPplCategory(newCategory) || newCategory == m_working.category) {
+    const core::TrainingCategory newCategory = id == 4 ? core::TrainingCategory::FullBody : core::categoryFromFilterIndex(id);
+    if ((!core::isPplCategory(newCategory) && newCategory != core::TrainingCategory::FullBody)
+        || newCategory == m_working.category) {
         return;
     }
 
     QVector<core::RoutineExercise> kept;
     bool removedAny = false;
     for (const core::RoutineExercise &item : m_working.exercises) {
-        const core::Exercise *exercise = core::ExerciseCatalog::findById(item.exerciseId);
-        if (exercise && exercise->category != newCategory) {
+        const core::Exercise *exercise = core::ExerciseCatalog::findById(item.exerciseId, m_catalog);
+        if (exercise && newCategory != core::TrainingCategory::FullBody && exercise->category != newCategory) {
             removedAny = true;
             continue;
         }
@@ -309,7 +314,8 @@ void RoutineDialog::changeCategory(int id)
         question.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
         question.setDefaultButton(QMessageBox::No);
         if (question.exec() != QMessageBox::Yes) {
-            const int previousId = core::filterIndexFromCategory(m_working.category);
+            const int previousId = m_working.category == core::TrainingCategory::FullBody ? 4
+                : core::filterIndexFromCategory(m_working.category);
             if (QAbstractButton *button = m_categoryGroup->button(previousId)) {
                 button->setChecked(true);
             }
@@ -331,7 +337,7 @@ void RoutineDialog::rebuildAvailableList()
         return;
     }
     const QVector<core::Exercise> exercises =
-            core::RoutineBuilder::availableExercises(m_working, m_availableSearch->text());
+            core::RoutineBuilder::availableExercises(m_working, m_availableSearch->text(), m_catalog);
 
     const QSignalBlocker blocker(m_availableList);
     m_availableList->clear();
@@ -364,7 +370,7 @@ void RoutineDialog::rebuildSelectedList()
     const QSignalBlocker blocker(m_selectedList);
     m_selectedList->clear();
     for (const core::RoutineExercise &config : m_working.exercises) {
-        auto *item = new QListWidgetItem(configSummary(config));
+        auto *item = new QListWidgetItem(configSummary(config, m_catalog));
         item->setData(Qt::UserRole, config.exerciseId);
         item->setForeground(theme::color::text());
         m_selectedList->addItem(item);
@@ -422,7 +428,7 @@ void RoutineDialog::updateSelectedParams()
     if (m_selectedHint && hasSelection) {
         m_selectedHint->setText(
             QStringLiteral("Editando %1. Los cambios se aplican al guardar o al aplicar parámetros.")
-                .arg(exerciseDisplayName(config.exerciseId)));
+                .arg(exerciseDisplayName(config.exerciseId, m_catalog)));
     }
 }
 
@@ -435,7 +441,7 @@ void RoutineDialog::addSelectedExercise()
     applyEditedParams();
 
     const QString id = m_availableList->currentItem()->data(Qt::UserRole).toString();
-    if (!core::RoutineBuilder::addExercise(m_working, id, 3, 10, 40.0)) {
+    if (!core::RoutineBuilder::addExercise(m_working, id, 3, 10, 40.0, m_catalog)) {
         m_availableHint->setText(QStringLiteral("Ese ejercicio ya está en la rutina o no corresponde a la categoría."));
         return;
     }
@@ -443,7 +449,7 @@ void RoutineDialog::addSelectedExercise()
     rebuildAvailableList();
     rebuildSelectedList();
     m_selectedHint->setText(QStringLiteral("Agregado %1. Ajusta series, reps y peso.")
-                                .arg(exerciseDisplayName(id)));
+                                .arg(exerciseDisplayName(id, m_catalog)));
 }
 
 void RoutineDialog::removeSelectedExercise()
@@ -457,7 +463,7 @@ void RoutineDialog::removeSelectedExercise()
     rebuildAvailableList();
     rebuildSelectedList();
     m_selectedHint->setText(QStringLiteral("Se quitó %1 del catálogo de la rutina; sigue disponible globalmente.")
-                                .arg(exerciseDisplayName(id)));
+                                .arg(exerciseDisplayName(id, m_catalog)));
 }
 
 void RoutineDialog::saveRoutine()
@@ -484,9 +490,10 @@ ExerciseConfigDialog::ExerciseConfigDialog(QWidget *parent)
 ExerciseConfigDialog::ExerciseConfigDialog(core::TrainingCategory category,
                                            const QStringList &excludedIds,
                                            const core::RoutineExercise *existing,
-                                           QWidget *parent)
+                                           QWidget *parent, const QVector<core::Exercise> &catalog)
     : QDialog(parent)
     , m_category(category)
+    , m_catalog(catalog)
     , m_excludedIds(excludedIds)
     , m_existing(existing)
 {
@@ -526,7 +533,11 @@ void ExerciseConfigDialog::buildUi()
 
     m_exerciseCombo = new QComboBox(this);
     m_exerciseCombo->setObjectName(QStringLiteral("formCombo"));
-    const QVector<core::Exercise> options = core::ExerciseCatalog::filter(m_category);
+    QVector<core::Exercise> options = core::ExerciseCatalog::filter(m_category, {}, core::MuscleGroup::All, m_catalog);
+    if (m_existing && m_excludedIds.indexOf(m_existing->exerciseId) < 0) {
+        const auto *existingExercise = core::ExerciseCatalog::findById(m_existing->exerciseId, m_catalog);
+        if (existingExercise && existingExercise->archived) options.prepend(*existingExercise);
+    }
     for (const core::Exercise &exercise : options) {
         if (m_excludedIds.contains(exercise.id)
             && (!m_existing || m_existing->exerciseId != exercise.id)) {
@@ -551,7 +562,7 @@ void ExerciseConfigDialog::buildUi()
     m_weightSpin->setObjectName(QStringLiteral("formSpin"));
     m_weightSpin->setRange(0.0, 500.0);
     m_weightSpin->setSingleStep(2.5);
-    m_weightSpin->setDecimals(1);
+    m_weightSpin->setDecimals(3);
     m_weightSpin->setValue(m_existing ? m_existing->weightKg : 40.0);
     m_weightSpin->setSuffix(QStringLiteral(" kg"));
 

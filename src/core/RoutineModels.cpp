@@ -109,10 +109,11 @@ Routine RoutineBuilder::createEmpty(const QString &name,
     return routine;
 }
 
-bool RoutineBuilder::canAdd(const Routine &routine, const QString &exerciseId)
+bool RoutineBuilder::canAdd(const Routine &routine, const QString &exerciseId,
+                           const QVector<Exercise> &catalog)
 {
-    const Exercise *exercise = ExerciseCatalog::findById(exerciseId);
-    if (!exercise || !categoryAccepts(routine, *exercise)) {
+    const Exercise *exercise = ExerciseCatalog::findById(exerciseId, catalog);
+    if (!exercise || exercise->archived || !categoryAccepts(routine, *exercise)) {
         return false;
     }
     return indexOfExercise(routine, exerciseId) < 0;
@@ -122,9 +123,9 @@ bool RoutineBuilder::addExercise(Routine &routine,
                                  const QString &exerciseId,
                                  int sets,
                                  int reps,
-                                 double weightKg)
+                                 double weightKg, const QVector<Exercise> &catalog)
 {
-    if (!canAdd(routine, exerciseId)) {
+    if (!canAdd(routine, exerciseId, catalog)) {
         return false;
     }
 
@@ -166,12 +167,13 @@ bool RoutineBuilder::updateExercise(Routine &routine,
 }
 
 QVector<Exercise> RoutineBuilder::availableExercises(const Routine &routine,
-                                                     const QString &nameSearch)
+                                                     const QString &nameSearch,
+                                                     const QVector<Exercise> &catalog)
 {
     QVector<Exercise> result;
     const QString needle = nameSearch.trimmed();
-    for (const Exercise &exercise : ExerciseCatalog::all()) {
-        if (!categoryAccepts(routine, exercise)) {
+    for (const Exercise &exercise : catalog) {
+        if (exercise.archived || !categoryAccepts(routine, exercise)) {
             continue;
         }
         if (indexOfExercise(routine, exercise.id) >= 0) {
@@ -195,7 +197,7 @@ QString RoutineBuilder::validationError(const Routine &routine)
         && routine.category != TrainingCategory::Pull
         && routine.category != TrainingCategory::Legs
         && routine.category != TrainingCategory::FullBody) {
-        return QStringLiteral("Selecciona una categoría Push, Pull o Legs.");
+        return QStringLiteral("Selecciona una categoría Push, Pull, Legs o Full Body.");
     }
     return {};
 }

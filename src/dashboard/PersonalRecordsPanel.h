@@ -1,16 +1,18 @@
 #pragma once
 
 #include <QFrame>
+#include "services/ProgressStatistics.h"
 
 namespace gymtrack {
 
-/* Panel visual de PR: filas compactas con datos ficticios fijos. */
+/* Máximos reales por ejercicio. */
 class PersonalRecordsPanel : public QFrame
 {
     Q_OBJECT
 
 public:
     explicit PersonalRecordsPanel(QWidget *parent = nullptr);
+    void setRecords(const QMap<QString, services::PersonalRecord> &records);
 };
 
 } // namespace gymtrack
