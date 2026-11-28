@@ -5,6 +5,7 @@
 #include "persistence/Database.h"
 #include "persistence/Sql.h"
 #include "core/GymSession.h"
+#include <limits>
 
 using namespace gymtrack::persistence;
 
@@ -12,6 +13,133 @@ class DatabaseTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void invalidWorkouts_data()
+    {
+        QTest::addColumn<QString>("kind");
+        for (const auto &kind : {"empty", "date", "missing", "no_sets", "negative_weight",
+                                "large_weight", "zero_reps", "zero_number", "duplicate_number", "duplicate_exercise"}) {
+            QTest::newRow(kind) << QString::fromLatin1(kind);
+        }
+    }
+    void invalidWorkouts()
+    {
+        using namespace gymtrack::core;
+        QFETCH(QString, kind);
+        GymSession session;
+        Workout workout{QStringLiteral("invalid"), QDate::currentDate(), {}, {}, {},
+            {{QStringLiteral("1"), {}, {{1, 10, 60000}}}}};
+        if (kind == QStringLiteral("empty")) workout.exercises.clear();
+        if (kind == QStringLiteral("date")) workout.date = QDate();
+        if (kind == QStringLiteral("missing")) workout.exercises[0].exerciseId = QStringLiteral("missing");
+        if (kind == QStringLiteral("no_sets")) workout.exercises[0].sets.clear();
+        if (kind == QStringLiteral("negative_weight")) workout.exercises[0].sets[0].weightGrams = -1;
+        if (kind == QStringLiteral("large_weight")) workout.exercises[0].sets[0].weightGrams = 500001;
+        if (kind == QStringLiteral("zero_reps")) workout.exercises[0].sets[0].reps = 0;
+        if (kind == QStringLiteral("zero_number")) workout.exercises[0].sets[0].number = 0;
+        if (kind == QStringLiteral("duplicate_number")) workout.exercises[0].sets.append(workout.exercises[0].sets[0]);
+        if (kind == QStringLiteral("duplicate_exercise")) workout.exercises.append(workout.exercises.first());
+        QSignalSpy changed(&session, &GymSession::workoutsChanged);
+        QSignalSpy errors(&session, &GymSession::operationFailed);
+        QVERIFY(!session.upsertWorkout(workout));
+        QVERIFY(session.workouts().isEmpty());
+        QVERIFY(!session.lastError().isEmpty());
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(errors.count(), 1);
+    }
+    void invalidRoutines_data()
+    {
+        QTest::addColumn<QString>("kind");
+        for (const auto &kind : {"name", "category", "exercise", "duplicate", "sets", "reps", "weight", "nan"}) {
+            QTest::newRow(kind) << QString::fromLatin1(kind);
+        }
+    }
+    void invalidRoutines()
+    {
+        using namespace gymtrack::core;
+        QFETCH(QString, kind);
+        GymSession session;
+        auto routine = RoutineCatalog::demoRoutines().first();
+        if (kind == QStringLiteral("name")) routine.name = QStringLiteral("  ");
+        if (kind == QStringLiteral("category")) routine.category = TrainingCategory::All;
+        if (kind == QStringLiteral("exercise")) routine.exercises[0].exerciseId = QStringLiteral("3");
+        if (kind == QStringLiteral("duplicate")) routine.exercises.append(routine.exercises.first());
+        if (kind == QStringLiteral("sets")) routine.exercises[0].sets = 0;
+        if (kind == QStringLiteral("reps")) routine.exercises[0].reps = 0;
+        if (kind == QStringLiteral("weight")) routine.exercises[0].weightKg = -0.001;
+        if (kind == QStringLiteral("nan")) routine.exercises[0].weightKg = std::numeric_limits<double>::quiet_NaN();
+        QSignalSpy changed(&session, &GymSession::routinesChanged);
+        QVERIFY(!session.upsertRoutine(routine));
+        QCOMPARE(session.routineCount(), 0);
+        QCOMPARE(changed.count(), 0);
+    }
+    void cannotRecordForeignOrArchivedExercises()
+    {
+        using namespace gymtrack::core;
+        GymSession session;
+        const auto routine = RoutineCatalog::demoRoutines().first();
+        QVERIFY(session.upsertRoutine(routine));
+        Workout workout{QStringLiteral("foreign"), QDate::currentDate(), routine.id, {}, {},
+            {{QStringLiteral("3"), {}, {{1, 10, 10000}}}}};
+        QVERIFY(!session.upsertWorkout(workout));
+        workout.exercises[0].exerciseId = QStringLiteral("1");
+        QVERIFY(session.archiveExercise(QStringLiteral("1")));
+        QVERIFY(!session.upsertWorkout(workout));
+        QVERIFY(session.workouts().isEmpty());
+    }
+    void cascadeDeletionAndIntegrity()
+    {
+        using namespace gymtrack::core;
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("cascade.sqlite"));
+        {
+            GymSession session(path);
+            Workout workout{QStringLiteral("cascade"), QDate::currentDate(), {}, {}, {},
+                {{QStringLiteral("1"), {}, {{1, 10, 60000}}}}};
+            QVERIFY(session.upsertWorkout(workout));
+            QVERIFY(session.removeWorkout(workout.id));
+        }
+        Database database(path);
+        auto db = database.connection();
+        for (const auto &table : {"workouts", "workout_exercises", "workout_sets"}) {
+            auto count = sql(db, QStringLiteral("SELECT count(*) FROM ") + QString::fromLatin1(table));
+            QVERIFY(count.next());
+            QCOMPARE(count.value(0).toInt(), 0);
+        }
+        auto integrity = sql(db, QStringLiteral("PRAGMA integrity_check"));
+        QVERIFY(integrity.next());
+        QCOMPARE(integrity.value(0).toString(), QStringLiteral("ok"));
+        auto foreign = sql(db, QStringLiteral("PRAGMA foreign_key_check"));
+        QVERIFY(!foreign.next());
+    }
+    void failedMigrationRollsBack()
+    {
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("legacy.sqlite"));
+        const QString name = QStringLiteral("legacy-setup");
+        {
+            auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            sql(db, QStringLiteral("CREATE TABLE exercises (legacy TEXT)"));
+            sql(db, QStringLiteral("INSERT INTO exercises VALUES('no reemplazar')"));
+        }
+        QSqlDatabase::removeDatabase(name);
+        QVERIFY_EXCEPTION_THROWN(Database database(path), std::runtime_error);
+        {
+            auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            auto value = sql(db, QStringLiteral("SELECT legacy FROM exercises"));
+            QVERIFY(value.next());
+            QCOMPARE(value.value(0).toString(), QStringLiteral("no reemplazar"));
+            auto tables = sql(db, QStringLiteral("SELECT name FROM sqlite_master WHERE name='users'"));
+            QVERIFY(!tables.next());
+            auto version = sql(db, QStringLiteral("PRAGMA user_version"));
+            QVERIFY(version.next());
+            QCOMPARE(version.value(0).toInt(), 0);
+        }
+        QSqlDatabase::removeDatabase(name);
+    }
     void workoutRoundTripAndSnapshots()
     {
         using namespace gymtrack::core;
