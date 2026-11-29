@@ -18,12 +18,24 @@ GymSession::GymSession(const QString &path, QObject *parent)
     , m_workoutRepository(std::make_unique<persistence::WorkoutRepository>(m_database->connection()))
 {
     m_catalog->seedExercises();
+    m_userName = m_catalog->localUserName();
     m_exercises = m_catalog->exercises();
     m_routines = m_catalog->routines();
     m_workouts = m_workoutRepository->all();
 }
 
 GymSession::~GymSession() = default;
+
+bool GymSession::updateUserName(const QString &name)
+{
+    try {
+        m_catalog->updateLocalUserName(name);
+        m_userName = m_catalog->localUserName();
+        m_error.clear();
+        emit userProfileChanged(m_userName);
+        return true;
+    } catch (const std::exception &error) { return fail(error); }
+}
 
 const Workout *GymSession::findWorkout(const QString &id) const
 {
