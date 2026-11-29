@@ -16,6 +16,7 @@ StyledButton::StyledButton(const QString &text,
     , m_iconSize(iconSize)
 {
     setObjectName(objectName);
+    setProperty("variant", objectName);
     setCursor(Qt::PointingHandCursor);
     setIconSize(QSize(m_iconSize, m_iconSize));
     setIconKey(m_iconKey);

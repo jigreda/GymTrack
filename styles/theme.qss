@@ -56,7 +56,8 @@ QFrame#logoMark {
     border-radius: 14px;
 }
 
-QPushButton#navButton {
+QPushButton#navButton,
+QPushButton[variant="navButton"] {
     background-color: transparent;
     color: #A6A6A6;
     border: 0;
@@ -67,29 +68,34 @@ QPushButton#navButton {
     font-weight: 600;
 }
 
-QPushButton#navButton:hover {
+QPushButton#navButton:hover,
+QPushButton[variant="navButton"]:hover {
     background-color: #1A1A1A;
     color: #FFFFFF;
 }
 
-QPushButton#navButton:pressed {
+QPushButton#navButton:pressed,
+QPushButton[variant="navButton"]:pressed {
     background-color: #242424;
 }
 
-QPushButton#navButton:checked {
+QPushButton#navButton:checked,
+QPushButton[variant="navButton"]:checked {
     background-color: #E71932;
     background-image: qlineargradient(x1:0, y1:0, x2:1, y2:0,
                                       stop:0 #E71932, stop:1 #FF243D);
     color: #FFFFFF;
 }
 
-QPushButton#navButton:checked:pressed {
+QPushButton#navButton:checked:pressed,
+QPushButton[variant="navButton"]:checked:pressed {
     background-image: none;
     background-color: #7A1020;
     color: #FFFFFF;
 }
 
-QPushButton#navButton:disabled {
+QPushButton#navButton:disabled,
+QPushButton[variant="navButton"]:disabled {
     color: #4A4A4A;
 }
 
@@ -327,7 +333,9 @@ QPushButton {
 }
 
 QPushButton#primaryButton,
-QPushButton#addWorkoutSet {
+QPushButton[variant="primaryButton"],
+QPushButton#addWorkoutSet,
+QPushButton#saveWorkout {
     background-color: #E71932;
     background-image: qlineargradient(x1:0, y1:0, x2:1, y2:0,
                                       stop:0 #E71932, stop:1 #FF243D);
@@ -340,25 +348,32 @@ QPushButton#addWorkoutSet {
 }
 
 QPushButton#primaryButton:hover,
-QPushButton#addWorkoutSet:hover {
+QPushButton[variant="primaryButton"]:hover,
+QPushButton#addWorkoutSet:hover,
+QPushButton#saveWorkout:hover {
     background-image: qlineargradient(x1:0, y1:0, x2:1, y2:0,
                                       stop:0 #FF243D, stop:1 #E71932);
 }
 
 QPushButton#primaryButton:pressed,
-QPushButton#addWorkoutSet:pressed {
+QPushButton[variant="primaryButton"]:pressed,
+QPushButton#addWorkoutSet:pressed,
+QPushButton#saveWorkout:pressed {
     background-image: none;
     background-color: #7A1020;
 }
 
 QPushButton#primaryButton:disabled,
-QPushButton#addWorkoutSet:disabled {
+QPushButton[variant="primaryButton"]:disabled,
+QPushButton#addWorkoutSet:disabled,
+QPushButton#saveWorkout:disabled {
     background-image: none;
     background-color: #202020;
     color: #6E6E6E;
 }
 
 QPushButton#ghostButton,
+QPushButton[variant="ghostButton"],
 QPushButton#clearProgressFilters,
 QPushButton#routineDuplicate,
 QPushButton#routineMoveUp,
@@ -373,6 +388,7 @@ QPushButton#routineMoveDown {
 }
 
 QPushButton#ghostButton:hover,
+QPushButton[variant="ghostButton"]:hover,
 QPushButton#clearProgressFilters:hover,
 QPushButton#routineDuplicate:hover,
 QPushButton#routineMoveUp:hover,
@@ -383,6 +399,7 @@ QPushButton#routineMoveDown:hover {
 }
 
 QPushButton#ghostButton:pressed,
+QPushButton[variant="ghostButton"]:pressed,
 QPushButton#clearProgressFilters:pressed,
 QPushButton#routineDuplicate:pressed,
 QPushButton#routineMoveUp:pressed,
@@ -392,6 +409,7 @@ QPushButton#routineMoveDown:pressed {
 }
 
 QPushButton#ghostButton:disabled,
+QPushButton[variant="ghostButton"]:disabled,
 QPushButton#clearProgressFilters:disabled,
 QPushButton#routineDuplicate:disabled,
 QPushButton#routineMoveUp:disabled,
@@ -401,7 +419,8 @@ QPushButton#routineMoveDown:disabled {
     border-color: #242424;
 }
 
-QPushButton#dangerButton {
+QPushButton#dangerButton,
+QPushButton[variant="dangerButton"] {
     background-color: transparent;
     color: #FF6B7D;
     border: 1px solid #5A1B27;
@@ -411,17 +430,20 @@ QPushButton#dangerButton {
     font-weight: 600;
 }
 
-QPushButton#dangerButton:hover {
+QPushButton#dangerButton:hover,
+QPushButton[variant="dangerButton"]:hover {
     background-color: #E71932;
     color: #FFFFFF;
     border-color: #E71932;
 }
 
-QPushButton#dangerButton:pressed {
+QPushButton#dangerButton:pressed,
+QPushButton[variant="dangerButton"]:pressed {
     background-color: #7A1020;
 }
 
-QPushButton#dangerButton:disabled {
+QPushButton#dangerButton:disabled,
+QPushButton[variant="dangerButton"]:disabled {
     background-color: transparent;
     color: #4A4A4A;
     border-color: #242424;
