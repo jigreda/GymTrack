@@ -276,6 +276,50 @@ private slots:
         }
         QSqlDatabase::removeDatabase(QStringLiteral("probe"));
     }
+    void hotBackupCreatesConsistentReopenableCopy()
+    {
+        using namespace gymtrack::core;
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString livePath = directory.filePath(QStringLiteral("live.sqlite"));
+        const QString backupPath = directory.filePath(QStringLiteral("backups/copy.sqlite"));
+
+        {
+            GymSession session(livePath);
+            QVERIFY(session.updateUserName(QStringLiteral("Wilber")));
+            const Routine push = RoutineCatalog::demoRoutines().first();
+            QVERIFY(session.upsertRoutine(push));
+            Workout workout{QStringLiteral("w-backup"), QDate(2026, 11, 29), push.id, {}, QStringLiteral("Respaldo"),
+                {{QStringLiteral("1"), {}, {{1, 8, 70000}}}}};
+            QVERIFY(session.upsertWorkout(workout));
+
+            // No debe permitir sobrescribir la base activa ni usar rutas inválidas.
+            QVERIFY(!session.backupDatabase(livePath));
+            QVERIFY(!session.backupDatabase(QStringLiteral("   ")));
+            QVERIFY(!session.backupDatabase(QStringLiteral(":memory:")));
+
+            // Respaldo en caliente con la sesión abierta y reemplazo posterior.
+            QVERIFY2(session.backupDatabase(backupPath), qPrintable(session.lastError()));
+            QVERIFY2(session.backupDatabase(backupPath), qPrintable(session.lastError()));
+        }
+
+        // Comprobar integridad SQLite y datos completos en la copia.
+        {
+            Database copyDb(backupPath);
+            auto integrity = sql(copyDb.connection(), QStringLiteral("PRAGMA integrity_check"));
+            QVERIFY(integrity.next());
+            QCOMPARE(integrity.value(0).toString(), QStringLiteral("ok"));
+            auto foreign = sql(copyDb.connection(), QStringLiteral("PRAGMA foreign_key_check"));
+            QVERIFY(!foreign.next());
+        }
+
+        GymSession restored(backupPath);
+        QCOMPARE(restored.userName(), QStringLiteral("Wilber"));
+        QCOMPARE(restored.routineCount(), 1);
+        QCOMPARE(restored.workouts().size(), 1);
+        QCOMPARE(restored.workouts().first().id, QStringLiteral("w-backup"));
+        QCOMPARE(restored.workouts().first().exercises.first().sets.first().weightGrams, qint64(70000));
+    }
 };
 
 QTEST_GUILESS_MAIN(DatabaseTest)

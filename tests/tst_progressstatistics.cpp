@@ -1,4 +1,7 @@
 #include <QtTest>
+#include <QFile>
+#include <QTemporaryDir>
+#include "services/ProgressExporter.h"
 #include "services/ProgressStatistics.h"
 
 using namespace gymtrack::core;
@@ -40,6 +43,42 @@ private slots:
         QVERIFY(filterWorkouts(workouts, {last, first, {}}).isEmpty());
         QCOMPARE(summarize({}).workoutCount, 0);
         QVERIFY(summarize({}).records.isEmpty());
+    }
+
+    void csvExporterEscapesAndWritesUtf8File()
+    {
+        QCOMPARE(ProgressExporter::escapeCsvField(QStringLiteral("Simple")), QStringLiteral("Simple"));
+        QCOMPARE(ProgressExporter::escapeCsvField(QStringLiteral("Con, coma")), QStringLiteral("\"Con, coma\""));
+        QCOMPARE(ProgressExporter::escapeCsvField(QStringLiteral("Con \"comillas\"")),
+                 QStringLiteral("\"Con \"\"comillas\"\"\""));
+
+        const QVector<Workout> workouts{
+            {QStringLiteral("w1"), QDate(2026, 11, 20), {}, QString(), QStringLiteral("Buen ritmo, \"fuerte\""),
+                {{QStringLiteral("1"), QStringLiteral("Press de banca"), {{1, 10, 60000}, {2, 8, 62500}}}}}
+        };
+
+        const QString csv = ProgressExporter::toCsv(workouts);
+        const QStringList lines = csv.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        QCOMPARE(lines.size(), 3);
+        QVERIFY(lines[0].startsWith(QStringLiteral("Fecha,Rutina,Ejercicio,Serie")));
+        QVERIFY(lines[1].contains(QStringLiteral("2026-11-20,Entrenamiento libre,Press de banca,1,10,60,600")));
+        QVERIFY(lines[1].contains(QStringLiteral("\"Buen ritmo, \"\"fuerte\"\"\"")));
+        QVERIFY(lines[2].contains(QStringLiteral("Press de banca,2,8,62.5,500")));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString outPath = dir.filePath(QStringLiteral("progreso.csv"));
+        QString error;
+        QVERIFY(!ProgressExporter::exportToCsvFile(outPath, {}, &error));
+        QVERIFY(!error.isEmpty());
+
+        error.clear();
+        QVERIFY2(ProgressExporter::exportToCsvFile(outPath, workouts, &error), qPrintable(error));
+        QFile written(outPath);
+        QVERIFY(written.open(QIODevice::ReadOnly));
+        const QByteArray bytes = written.readAll();
+        QVERIFY(bytes.startsWith(QByteArray("\xEF\xBB\xBF", 3)));
+        QCOMPARE(QString::fromUtf8(bytes.mid(3)), csv);
     }
 };
 

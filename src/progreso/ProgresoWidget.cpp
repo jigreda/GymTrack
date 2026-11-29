@@ -7,11 +7,13 @@
 #include "Theme.h"
 #include "WorkoutDialog.h"
 #include "core/GymSession.h"
+#include "services/ProgressExporter.h"
 #include "services/ProgressStatistics.h"
 
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QDateEdit>
+#include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -99,7 +101,15 @@ QWidget *ProgresoWidget::buildContent()
         chipRow->addWidget(chip);
     }
     chipRow->addStretch(1);
+    m_exportCsvButton = new StyledButton(QStringLiteral("Exportar CSV"), QStringLiteral("save"),
+        QStringLiteral("ghostButton"), filterPanel, 16);
+    m_exportCsvButton->setObjectName(QStringLiteral("exportProgressCsv"));
+    m_exportCsvButton->setMinimumHeight(32);
+    m_exportCsvButton->setToolTip(QStringLiteral("Exporta los entrenamientos filtrados a un archivo CSV"));
+    m_exportCsvButton->setEnabled(false);
+    chipRow->addWidget(m_exportCsvButton);
     connect(m_filterGroup, &QButtonGroup::idClicked, this, &ProgresoWidget::applyQuickFilter);
+    connect(m_exportCsvButton, &QPushButton::clicked, this, &ProgresoWidget::exportCsv);
 
     auto *controlsRow = new QHBoxLayout;
     controlsRow->setSpacing(12);
@@ -299,6 +309,9 @@ void ProgresoWidget::refresh()
     filter.routineId = selectedRoutine;
     // Única llamada a filterWorkouts: todas las vistas comparten este conjunto.
     m_visibleWorkouts = services::filterWorkouts(m_session->workouts(), filter);
+    if (m_exportCsvButton) {
+        m_exportCsvButton->setEnabled(!m_visibleWorkouts.isEmpty());
+    }
     const auto summary = services::summarize(m_visibleWorkouts);
 
     m_count->setValue(QString::number(summary.workoutCount));
@@ -485,6 +498,40 @@ void ProgresoWidget::openWorkoutDialog()
 {
     WorkoutDialog dialog(m_session, this);
     dialog.exec();
+}
+
+void ProgresoWidget::exportCsv()
+{
+    if (m_visibleWorkouts.isEmpty()) {
+        QMessageBox::information(this,
+                                 QStringLiteral("Exportar CSV"),
+                                 QStringLiteral("No hay entrenamientos filtrados para exportar."));
+        return;
+    }
+
+    const QString suggestedName = QStringLiteral("gymtrack_progreso_%1.csv")
+            .arg(QDate::currentDate().toString(Qt::ISODate));
+    const QString filePath = QFileDialog::getSaveFileName(
+        this,
+        QStringLiteral("Exportar historial a CSV"),
+        suggestedName,
+        QStringLiteral("Archivos CSV (*.csv);;Todos los archivos (*)"));
+    if (filePath.isEmpty()) {
+        return;
+    }
+
+    QString error;
+    if (!services::ProgressExporter::exportToCsvFile(filePath, m_visibleWorkouts, &error)) {
+        QMessageBox::warning(this, QStringLiteral("Error al exportar"), error);
+        return;
+    }
+
+    QMessageBox::information(
+        this,
+        QStringLiteral("Exportación completada"),
+        QStringLiteral("Se exportaron %1 entrenamiento(s) a:\n%2")
+            .arg(m_visibleWorkouts.size())
+            .arg(filePath));
 }
 
 } // namespace gymtrack

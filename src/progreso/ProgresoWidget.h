@@ -35,6 +35,7 @@ private slots:
     void applyQuickFilter(int id);
     void onDateFilterChanged();
     void clearFilters();
+    void exportCsv();
     void toggleWorkoutDetail(const QString &workoutId, QPushButton *button);
 
 private:
@@ -49,6 +50,7 @@ private:
     QDateEdit *m_from = nullptr;
     QDateEdit *m_to = nullptr;
     QButtonGroup *m_filterGroup = nullptr;
+    QPushButton *m_exportCsvButton = nullptr;
     QLabel *m_hint = nullptr;
     QLabel *m_historyEmpty = nullptr;
     QLabel *m_recordsEmpty = nullptr;

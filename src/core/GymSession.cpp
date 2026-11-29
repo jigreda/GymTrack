@@ -18,12 +18,24 @@ GymSession::GymSession(const QString &path, QObject *parent)
     , m_workoutRepository(std::make_unique<persistence::WorkoutRepository>(m_database->connection()))
 {
     m_catalog->seedExercises();
+    m_userName = m_catalog->localUserName();
     m_exercises = m_catalog->exercises();
     m_routines = m_catalog->routines();
     m_workouts = m_workoutRepository->all();
 }
 
 GymSession::~GymSession() = default;
+
+bool GymSession::updateUserName(const QString &name)
+{
+    try {
+        m_catalog->updateLocalUserName(name);
+        m_userName = m_catalog->localUserName();
+        m_error.clear();
+        emit userProfileChanged(m_userName);
+        return true;
+    } catch (const std::exception &error) { return fail(error); }
+}
 
 const Workout *GymSession::findWorkout(const QString &id) const
 {
@@ -72,18 +84,42 @@ const Exercise *GymSession::findExercise(const QString &id) const
 }
 
 QVector<Exercise> GymSession::filterExercises(TrainingCategory category, const QString &search,
-                                             MuscleGroup group) const
+                                             MuscleGroup group, bool includeArchived) const
 {
-    QVector<Exercise> result;
+    return ExerciseCatalog::filter(category, search, group, m_exercises, includeArchived);
+}
+
+int GymSession::archivedExerciseCount() const
+{
+    int count = 0;
     for (const auto &exercise : m_exercises) {
-        if (!exercise.archived && (category == TrainingCategory::All || category == TrainingCategory::FullBody
-                                  || exercise.category == category)
-            && (group == MuscleGroup::All || group == exercise.muscleGroup)
-            && exercise.name.contains(search.trimmed(), Qt::CaseInsensitive)) {
-            result.append(exercise);
+        if (exercise.archived) {
+            ++count;
         }
     }
-    return result;
+    return count;
+}
+
+ExerciseUsage GymSession::exerciseUsage(const QString &id) const
+{
+    ExerciseUsage usage;
+    for (const auto &routine : m_routines) {
+        for (const auto &item : routine.exercises) {
+            if (item.exerciseId == id) {
+                ++usage.routineCount;
+                break;
+            }
+        }
+    }
+    for (const auto &workout : m_workouts) {
+        for (const auto &item : workout.exercises) {
+            if (item.exerciseId == id) {
+                ++usage.workoutCount;
+                break;
+            }
+        }
+    }
+    return usage;
 }
 
 bool GymSession::upsertExercise(const Exercise &exercise)
@@ -101,6 +137,17 @@ bool GymSession::archiveExercise(const QString &id)
 {
     try {
         m_catalog->archiveExercise(id);
+        m_exercises = m_catalog->exercises();
+        m_error.clear();
+        emit exercisesChanged();
+        return true;
+    } catch (const std::exception &error) { return fail(error); }
+}
+
+bool GymSession::restoreExercise(const QString &id)
+{
+    try {
+        m_catalog->restoreExercise(id);
         m_exercises = m_catalog->exercises();
         m_error.clear();
         emit exercisesChanged();
@@ -159,6 +206,15 @@ bool GymSession::importRoutineTemplates()
         if (!upsertRoutine(routine)) return false;
     }
     return true;
+}
+
+bool GymSession::backupDatabase(const QString &destinationPath)
+{
+    try {
+        m_database->backupTo(destinationPath);
+        m_error.clear();
+        return true;
+    } catch (const std::exception &error) { return fail(error); }
 }
 
 QStringList GymSession::routineNames() const

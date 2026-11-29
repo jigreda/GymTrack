@@ -43,11 +43,6 @@ void applyShadow(QWidget *target,
                  int verticalOffset = 6,
                  const QColor &color = QColor(0, 0, 0, 150));
 
-/* Aviso visual para acciones demostrativas (sin lógica de negocio). */
-void showDemoNotice(QWidget *parent,
-                    const QString &message,
-                    const QString &title = QStringLiteral("GymTrack · Demo"));
-
 /* Configuración común de tablas oscuras. */
 void configureTable(QTableWidget *table,
                     const QStringList &headers,
@@ -75,8 +70,7 @@ struct WorkoutTableActions {
 };
 WorkoutTableActions makeWorkoutActions(QWidget *parent = nullptr);
 
-/* Etiqueta "DEMO" y separador horizontal reutilizables. */
-QLabel *demoBadge(QWidget *parent = nullptr);
+/* Separador horizontal reutilizable. */
 QFrame *divider(QWidget *parent = nullptr);
 
 } // namespace theme

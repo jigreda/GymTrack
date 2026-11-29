@@ -9,6 +9,7 @@
 #include "core/GymSession.h"
 
 #include <QButtonGroup>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFont>
 #include <QFrame>
@@ -35,6 +36,8 @@ EjerciciosWidget::EjerciciosWidget(core::GymSession *session, QWidget *parent)
 {
     if (!m_session) m_session = new core::GymSession(this);
     connect(m_session, &core::GymSession::exercisesChanged, this, &EjerciciosWidget::applyFilters);
+    connect(m_session, &core::GymSession::routinesChanged, this, &EjerciciosWidget::applyFilters);
+    connect(m_session, &core::GymSession::workoutsChanged, this, &EjerciciosWidget::applyFilters);
     setObjectName(QStringLiteral("mainBackground"));
 
     auto *root = new QVBoxLayout(this);
@@ -90,8 +93,14 @@ QWidget *EjerciciosWidget::buildContent()
         categoryRow->addWidget(chip);
     }
     categoryRow->addStretch(1);
+    m_showArchivedCheck = new QCheckBox(QStringLiteral("Mostrar archivados"), filterPanel);
+    m_showArchivedCheck->setObjectName(QStringLiteral("showArchivedExercises"));
+    m_showArchivedCheck->setCursor(Qt::PointingHandCursor);
+    categoryRow->addWidget(m_showArchivedCheck);
     connect(m_categoryGroup, &QButtonGroup::idClicked, this,
             [this](int) { applyFilters(); });
+    connect(m_showArchivedCheck, &QCheckBox::toggled, this,
+            [this](bool) { applyFilters(); });
 
     auto *controlsRow = new QHBoxLayout();
     controlsRow->setSpacing(12);
@@ -152,14 +161,23 @@ QWidget *EjerciciosWidget::buildContent()
     tableHeader->addStretch(1);
 
     m_table = new QTableWidget(tablePanel);
+    m_table->setObjectName(QStringLiteral("exercisesTable"));
     theme::configureTable(m_table,
-                          {QStringLiteral("ID"), QStringLiteral("Nombre"),
+                          {QStringLiteral("Código"), QStringLiteral("Nombre"),
                            QStringLiteral("Grupo muscular"), QStringLiteral("Categoría"),
                            QStringLiteral("Descripción"), QStringLiteral("Acciones")},
                           44);
 
+    m_emptyState = new QLabel(QStringLiteral("No se encontraron ejercicios con los filtros actuales."),
+                              tablePanel);
+    m_emptyState->setObjectName(QStringLiteral("emptyStateLabel"));
+    m_emptyState->setAlignment(Qt::AlignCenter);
+    m_emptyState->setWordWrap(true);
+    m_emptyState->setVisible(false);
+
     tableLayout->addLayout(tableHeader);
     tableLayout->addWidget(m_table);
+    tableLayout->addWidget(m_emptyState);
     layout->addWidget(tablePanel);
     layout->addStretch(1);
 
@@ -173,12 +191,20 @@ void EjerciciosWidget::applyFilters()
         return;
     }
 
+    const int archivedCount = m_session->archivedExerciseCount();
+    if (m_showArchivedCheck) {
+        m_showArchivedCheck->setText(archivedCount > 0
+            ? QStringLiteral("Mostrar archivados (%1)").arg(archivedCount)
+            : QStringLiteral("Mostrar archivados"));
+    }
+
+    const bool includeArchived = m_showArchivedCheck && m_showArchivedCheck->isChecked();
     const core::TrainingCategory category =
             core::categoryFromFilterIndex(m_categoryGroup->checkedId());
     const core::MuscleGroup group =
             core::muscleGroupFromLabel(m_groupCombo->currentText());
     const QVector<core::Exercise> exercises =
-            m_session->filterExercises(category, m_searchEdit->text(), group);
+            m_session->filterExercises(category, m_searchEdit->text(), group, includeArchived);
 
     fillTable(exercises);
 
@@ -188,10 +214,18 @@ void EjerciciosWidget::applyFilters()
     if (m_filterHint) {
         QString hint = QStringLiteral("Filtro: %1 · grupo: %2")
                 .arg(core::categoryLabel(category), m_groupCombo->currentText());
+        if (includeArchived) {
+            hint += QStringLiteral(" · incluye archivados");
+        }
         if (!m_searchEdit->text().trimmed().isEmpty()) {
             hint += QStringLiteral(" · búsqueda: \"%1\"").arg(m_searchEdit->text().trimmed());
         }
         m_filterHint->setText(hint);
+    }
+    if (m_emptyState) {
+        const bool empty = exercises.isEmpty();
+        m_emptyState->setVisible(empty);
+        m_table->setVisible(!empty);
     }
 }
 
@@ -200,9 +234,19 @@ void EjerciciosWidget::fillTable(const QVector<core::Exercise> &exercises)
     m_table->setRowCount(exercises.size());
     for (int row = 0; row < exercises.size(); ++row) {
         const core::Exercise &exercise = exercises.at(row);
+        const core::ExerciseUsage usage = m_session->exerciseUsage(exercise.id);
 
-        auto *idItem = new QTableWidgetItem(exercise.id);
-        auto *nameItem = new QTableWidgetItem(exercise.name);
+        auto *idItem = new QTableWidgetItem(core::ExerciseCatalog::displayCode(exercise.id));
+        idItem->setData(Qt::UserRole, exercise.id);
+        idItem->setToolTip(QStringLiteral("ID interno: %1\nUsado en %2 rutinas y %3 entrenamientos")
+                               .arg(exercise.id)
+                               .arg(usage.routineCount)
+                               .arg(usage.workoutCount));
+
+        const QString displayName = exercise.archived
+                ? QStringLiteral("%1 (Archivado)").arg(exercise.name)
+                : exercise.name;
+        auto *nameItem = new QTableWidgetItem(displayName);
         auto *groupItem = new QTableWidgetItem(core::muscleGroupLabel(exercise.muscleGroup));
         auto *categoryItem = new QTableWidgetItem(
             core::categoryLabel(exercise.category).toUpper());
@@ -211,19 +255,25 @@ void EjerciciosWidget::fillTable(const QVector<core::Exercise> &exercises)
         QFont categoryFont = categoryItem->font();
         categoryFont.setBold(true);
         categoryItem->setFont(categoryFont);
-        switch (exercise.category) {
-        case core::TrainingCategory::Push:
-            categoryItem->setForeground(theme::color::red());
-            break;
-        case core::TrainingCategory::Pull:
-            categoryItem->setForeground(theme::color::brightRed());
-            break;
-        case core::TrainingCategory::Legs:
-            categoryItem->setForeground(theme::color::orange());
-            break;
-        default:
-            categoryItem->setForeground(theme::color::muted());
-            break;
+        if (exercise.archived) {
+            for (auto *item : {idItem, nameItem, groupItem, categoryItem, descriptionItem}) {
+                item->setForeground(theme::color::muted());
+            }
+        } else {
+            switch (exercise.category) {
+            case core::TrainingCategory::Push:
+                categoryItem->setForeground(theme::color::red());
+                break;
+            case core::TrainingCategory::Pull:
+                categoryItem->setForeground(theme::color::brightRed());
+                break;
+            case core::TrainingCategory::Legs:
+                categoryItem->setForeground(theme::color::orange());
+                break;
+            default:
+                categoryItem->setForeground(theme::color::muted());
+                break;
+            }
         }
 
         m_table->setItem(row, 0, idItem);
@@ -232,20 +282,46 @@ void EjerciciosWidget::fillTable(const QVector<core::Exercise> &exercises)
         m_table->setItem(row, 3, categoryItem);
         m_table->setItem(row, 4, descriptionItem);
 
-        const auto actions = theme::makeTableActions(m_table);
-        connect(actions.edit, &QPushButton::clicked, this, [this, exercise]() {
-            ExerciseDialog dialog(m_session, this, &exercise);
-            dialog.exec();
-        });
-        connect(actions.remove, &QPushButton::clicked, this, [this, exercise]() {
-            if (QMessageBox::question(this, QStringLiteral("Archivar ejercicio"),
-                QStringLiteral("¿Archivar %1? Se conservará en las rutinas y el historial existentes.")
-                    .arg(exercise.name), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
-            if (!m_session->archiveExercise(exercise.id)) {
-                QMessageBox::warning(this, QStringLiteral("No se pudo archivar"), m_session->lastError());
-            }
-        });
-        m_table->setCellWidget(row, 5, actions.widget);
+        if (exercise.archived) {
+            auto *container = new QWidget(m_table);
+            auto *actionsLayout = new QHBoxLayout(container);
+            actionsLayout->setContentsMargins(0, 0, 0, 0);
+            actionsLayout->setSpacing(6);
+            auto *restoreButton = new QPushButton(QStringLiteral("Restaurar"), container);
+            restoreButton->setObjectName(QStringLiteral("tableActionButton"));
+            restoreButton->setProperty("exerciseId", exercise.id);
+            restoreButton->setToolTip(QStringLiteral("Restaurar ejercicio al catálogo activo"));
+            restoreButton->setCursor(Qt::PointingHandCursor);
+            connect(restoreButton, &QPushButton::clicked, this, [this, exercise]() {
+                if (!m_session->restoreExercise(exercise.id)) {
+                    QMessageBox::warning(this, QStringLiteral("No se pudo restaurar"), m_session->lastError());
+                }
+            });
+            actionsLayout->addWidget(restoreButton);
+            actionsLayout->addStretch(1);
+            m_table->setCellWidget(row, 5, container);
+        } else {
+            const auto actions = theme::makeTableActions(m_table);
+            connect(actions.edit, &QPushButton::clicked, this, [this, exercise]() {
+                ExerciseDialog dialog(m_session, this, &exercise);
+                dialog.exec();
+            });
+            connect(actions.remove, &QPushButton::clicked, this, [this, exercise, usage]() {
+                QString detail = QStringLiteral("¿Archivar %1? Se conservará en las rutinas y el historial existentes.")
+                                     .arg(exercise.name);
+                if (usage.routineCount > 0 || usage.workoutCount > 0) {
+                    detail += QStringLiteral("\n\nUso actual: %1 rutina(s) activa(s) y %2 entrenamiento(s).")
+                                  .arg(usage.routineCount)
+                                  .arg(usage.workoutCount);
+                }
+                if (QMessageBox::question(this, QStringLiteral("Archivar ejercicio"),
+                    detail, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+                if (!m_session->archiveExercise(exercise.id)) {
+                    QMessageBox::warning(this, QStringLiteral("No se pudo archivar"), m_session->lastError());
+                }
+            });
+            m_table->setCellWidget(row, 5, actions.widget);
+        }
     }
     m_table->setMinimumHeight(280);
 }
@@ -254,6 +330,25 @@ void EjerciciosWidget::openNewExerciseDialog()
 {
     ExerciseDialog dialog(m_session, this);
     dialog.exec();
+}
+
+void EjerciciosWidget::applyExternalSearch(const QString &query)
+{
+    if (m_groupCombo) {
+        m_groupCombo->setCurrentIndex(0);
+    }
+    if (m_categoryGroup) {
+        if (QAbstractButton *button = m_categoryGroup->button(0)) {
+            button->setChecked(true);
+        }
+    }
+    if (m_showArchivedCheck) {
+        m_showArchivedCheck->setChecked(false);
+    }
+    if (m_searchEdit) {
+        m_searchEdit->setText(query.trimmed());
+    }
+    applyFilters();
 }
 
 void EjerciciosWidget::clearFilters()
@@ -268,6 +363,9 @@ void EjerciciosWidget::clearFilters()
         if (QAbstractButton *button = m_categoryGroup->button(0)) {
             button->setChecked(true);
         }
+    }
+    if (m_showArchivedCheck) {
+        m_showArchivedCheck->setChecked(false);
     }
     applyFilters();
     if (m_filterHint) {

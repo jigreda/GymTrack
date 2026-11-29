@@ -27,6 +27,7 @@ class RutinasWidget : public QWidget
 
 public:
     explicit RutinasWidget(core::GymSession *session, QWidget *parent = nullptr);
+    void applyExternalSearch(const QString &query);
 
 private slots:
     void selectRoutine(int index);

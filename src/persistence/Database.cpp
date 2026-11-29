@@ -2,6 +2,7 @@
 #include "Sql.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QUuid>
@@ -46,6 +47,46 @@ Database::~Database()
     m_db.close();
     m_db = QSqlDatabase();
     QSqlDatabase::removeDatabase(m_name);
+}
+
+void Database::backupTo(const QString &destinationPath) const
+{
+    const QString trimmed = destinationPath.trimmed();
+    if (trimmed.isEmpty() || trimmed == QStringLiteral(":memory:")) {
+        throw std::runtime_error("Indica una ruta de archivo válida para el respaldo.");
+    }
+
+    const QFileInfo targetInfo(trimmed);
+    const QString targetAbs = targetInfo.absoluteFilePath();
+    if (m_db.databaseName() != QStringLiteral(":memory:")) {
+        const QString sourceAbs = QFileInfo(m_db.databaseName()).absoluteFilePath();
+        if (sourceAbs == targetAbs) {
+            throw std::runtime_error("El respaldo no puede sobrescribir la base de datos activa.");
+        }
+    }
+
+    if (!QDir().mkpath(targetInfo.absolutePath())) {
+        throw std::runtime_error("No se pudo crear el directorio destino para el respaldo.");
+    }
+
+    // VACUUM INTO crea una instantánea consistente y compactada en caliente.
+    const QString tempPath = targetAbs + QStringLiteral(".tmp-")
+            + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    try {
+        sql(m_db, QStringLiteral("VACUUM INTO ?"), {tempPath});
+    } catch (...) {
+        QFile::remove(tempPath);
+        throw;
+    }
+
+    if (QFile::exists(targetAbs) && !QFile::remove(targetAbs)) {
+        QFile::remove(tempPath);
+        throw std::runtime_error("No se pudo reemplazar el archivo de respaldo existente.");
+    }
+    if (!QFile::rename(tempPath, targetAbs)) {
+        QFile::remove(tempPath);
+        throw std::runtime_error("No se pudo finalizar el archivo de respaldo.");
+    }
 }
 
 void Database::migrate()

@@ -25,14 +25,18 @@ ExerciseDialog::ExerciseDialog(QWidget *parent)
 ExerciseDialog::ExerciseDialog(core::GymSession *session, QWidget *parent, const core::Exercise *existing)
     : QDialog(parent)
     , m_session(session)
+    , m_editing(existing != nullptr)
 {
     if (existing) m_exercise = *existing;
     else m_exercise.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     setObjectName(QStringLiteral("appDialog"));
     setWindowTitle(existing ? QStringLiteral("Editar ejercicio") : QStringLiteral("Nuevo ejercicio"));
     setModal(true);
-    resize(QSize(480, 430));
+    setMinimumSize(QSize(460, 420));
+    resize(QSize(500, 460));
     buildUi();
+    updateValidationState();
+    centerOnParent();
 }
 
 void ExerciseDialog::buildUi()
@@ -101,6 +105,11 @@ void ExerciseDialog::buildUi()
     form->addRow(descriptionLabel, m_descriptionEdit);
     root->addLayout(form);
 
+    m_validationLabel = new QLabel(this);
+    m_validationLabel->setObjectName(QStringLiteral("mutedLabel"));
+    m_validationLabel->setWordWrap(true);
+    root->addWidget(m_validationLabel);
+
     root->addStretch(1);
 
     auto *buttons = new QHBoxLayout();
@@ -115,6 +124,7 @@ void ExerciseDialog::buildUi()
                                   QStringLiteral("primaryButton"),
                                   this,
                                   16);
+    m_saveButton = save;
     cancel->setMinimumHeight(38);
     save->setMinimumHeight(38);
     buttons->addStretch(1);
@@ -122,22 +132,82 @@ void ExerciseDialog::buildUi()
     buttons->addWidget(save);
     root->addLayout(buttons);
 
+    connect(m_nameEdit, &QLineEdit::textChanged, this, [this]() { updateValidationState(); });
+    connect(m_groupCombo, &QComboBox::currentIndexChanged, this, [this](int) { updateValidationState(); });
+    connect(m_categoryCombo, &QComboBox::currentIndexChanged, this, [this](int) { updateValidationState(); });
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(save, &QPushButton::clicked, this, [this]() {
-        m_exercise.name = m_nameEdit->text().trimmed();
-        m_exercise.description = m_descriptionEdit->toPlainText().trimmed();
-        m_exercise.muscleGroup = core::muscleGroupFromLabel(m_groupCombo->currentText());
-        m_exercise.category = core::categoryFromLabel(m_categoryCombo->currentText());
-        if (m_exercise.name.isEmpty()) {
-            QMessageBox::warning(this, QStringLiteral("Revisa el ejercicio"), QStringLiteral("Escribe un nombre."));
+        const core::Exercise candidate = buildCandidate();
+        const QString error = core::ExerciseCatalog::validationError(candidate);
+        if (!error.isEmpty()) {
+            QMessageBox::warning(this, QStringLiteral("Revisa el ejercicio"), error);
             return;
         }
+        if (m_session && core::ExerciseCatalog::hasDuplicateActiveName(candidate, m_session->exercises())) {
+            QMessageBox::warning(this,
+                                 QStringLiteral("Nombre duplicado"),
+                                 QStringLiteral("Ya existe un ejercicio activo con ese nombre."));
+            return;
+        }
+        m_exercise = candidate;
         if (m_session && !m_session->upsertExercise(m_exercise)) {
             QMessageBox::warning(this, QStringLiteral("No se pudo guardar"), m_session->lastError());
             return;
         }
         accept();
     });
+}
+
+core::Exercise ExerciseDialog::buildCandidate() const
+{
+    core::Exercise candidate = m_exercise;
+    candidate.name = m_nameEdit ? m_nameEdit->text().trimmed() : QString();
+    candidate.description = m_descriptionEdit ? m_descriptionEdit->toPlainText().trimmed() : QString();
+    candidate.muscleGroup = m_groupCombo
+            ? core::muscleGroupFromLabel(m_groupCombo->currentText())
+            : core::MuscleGroup::All;
+    candidate.category = m_categoryCombo
+            ? core::categoryFromLabel(m_categoryCombo->currentText())
+            : core::TrainingCategory::All;
+    return candidate;
+}
+
+void ExerciseDialog::updateValidationState()
+{
+    const core::Exercise candidate = buildCandidate();
+    const QString error = core::ExerciseCatalog::validationError(candidate);
+    const bool duplicate = m_session
+            && core::ExerciseCatalog::hasDuplicateActiveName(candidate, m_session->exercises());
+
+    if (m_saveButton) {
+        m_saveButton->setEnabled(error.isEmpty() && !duplicate);
+    }
+    if (!m_validationLabel) {
+        return;
+    }
+
+    if (!error.isEmpty()) {
+        m_validationLabel->setText(error);
+    } else if (duplicate) {
+        m_validationLabel->setText(QStringLiteral("Ya existe un ejercicio activo con este nombre."));
+    } else if (m_editing && m_session) {
+        const core::ExerciseUsage usage = m_session->exerciseUsage(m_exercise.id);
+        m_validationLabel->setText(
+            QStringLiteral("Código %1 · usado en %2 rutina(s) y %3 entrenamiento(s).")
+                .arg(core::ExerciseCatalog::displayCode(m_exercise.id))
+                .arg(usage.routineCount)
+                .arg(usage.workoutCount));
+    } else {
+        m_validationLabel->setText(QStringLiteral("Listo para guardar en el catálogo local."));
+    }
+}
+
+void ExerciseDialog::centerOnParent()
+{
+    if (QWidget *parent = parentWidget()) {
+        const QRect parentGeo = parent->window()->frameGeometry();
+        move(parentGeo.center() - rect().center());
+    }
 }
 
 } // namespace gymtrack

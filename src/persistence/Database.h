@@ -15,6 +15,7 @@ public:
     Database &operator=(const Database &) = delete;
 
     QSqlDatabase connection() const { return m_db; }
+    void backupTo(const QString &destinationPath) const;
     static QString defaultPath();
 
 private:

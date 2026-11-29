@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QComboBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -110,6 +111,9 @@ private slots:
     void routinesScreenShowsSelectedExercises();
     void progressScreenKeepsFilterControl();
     void sidebarKeepsNavigationAndHelp();
+    void localUserProfilePersistsAndUpdatesSidebar();
+    void externalSearchFiltersExercisesAndRoutines();
+    void copyPreviousSetsAndExportButtonState();
 };
 
 void UiCompatibilityTest::catalogFilterUi()
@@ -188,6 +192,96 @@ void UiCompatibilityTest::sidebarKeepsNavigationAndHelp()
     routinesButton->click();
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.at(0).at(0).toInt(), static_cast<int>(SidebarWidget::Rutinas));
+}
+
+void UiCompatibilityTest::localUserProfilePersistsAndUpdatesSidebar()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("profile.sqlite"));
+
+    {
+        GymSession session(path);
+        QCOMPARE(session.userName(), QStringLiteral("Usuario local"));
+        QSignalSpy spy(&session, &GymSession::userProfileChanged);
+        QVERIFY(!session.updateUserName(QStringLiteral("   ")));
+        QCOMPARE(spy.count(), 0);
+        QVERIFY(session.updateUserName(QStringLiteral("Wilber")));
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(session.userName(), QStringLiteral("Wilber"));
+
+        SidebarWidget sidebar;
+        sidebar.setProfileName(session.userName());
+        auto *footerTitle = sidebar.findChild<QLabel *>(QStringLiteral("footerTitle"));
+        QVERIFY(footerTitle);
+        QCOMPARE(footerTitle->text(), QStringLiteral("Wilber"));
+    }
+
+    GymSession reopened(path);
+    QCOMPARE(reopened.userName(), QStringLiteral("Wilber"));
+}
+
+void UiCompatibilityTest::externalSearchFiltersExercisesAndRoutines()
+{
+    GymSession session;
+    QVERIFY(session.importRoutineTemplates());
+
+    EjerciciosWidget ejercicios(&session, nullptr);
+    ejercicios.applyExternalSearch(QStringLiteral("Sentadilla"));
+    auto *table = ejercicios.findChild<QTableWidget *>(QStringLiteral("exercisesTable"));
+    QVERIFY(table);
+    QCOMPARE(table->rowCount(), ExerciseCatalog::filter(TrainingCategory::All, QStringLiteral("Sentadilla")).size());
+
+    RutinasWidget rutinas(&session, nullptr);
+    rutinas.applyExternalSearch(QStringLiteral("Pull"));
+    auto *searchEdit = rutinas.findChild<QLineEdit *>(QStringLiteral("formInput"));
+    QVERIFY(searchEdit);
+    QCOMPARE(searchEdit->text(), QStringLiteral("Pull"));
+}
+
+void UiCompatibilityTest::copyPreviousSetsAndExportButtonState()
+{
+    GymSession session;
+    ProgresoWidget progress(&session);
+    auto *exportBtn = progress.findChild<QPushButton *>(QStringLiteral("exportProgressCsv"));
+    QVERIFY(exportBtn);
+    QVERIFY(!exportBtn->isEnabled()); // sin registros
+
+    // Sin historial previo, "Copiar última sesión" está deshabilitado.
+    {
+        WorkoutDialog emptyDialog(&session);
+        auto *copyBtn = emptyDialog.findChild<QPushButton *>(QStringLiteral("copyPreviousSets"));
+        QVERIFY(copyBtn);
+        QVERIFY(!copyBtn->isEnabled());
+    }
+
+    // Registramos una sesión anterior para Press de banca ("1").
+    Workout previous{QStringLiteral("prev-1"), QDate::currentDate().addDays(-2), {}, {}, {},
+        {{QStringLiteral("1"), {}, {{1, 10, 60000}, {2, 8, 65000}}}}};
+    QVERIFY(session.upsertWorkout(previous));
+    QVERIFY(exportBtn->isEnabled()); // ahora hay registros filtrados
+
+    WorkoutDialog dialog(&session);
+    auto *copyBtn = dialog.findChild<QPushButton *>(QStringLiteral("copyPreviousSets"));
+    auto *table = dialog.findChild<QTableWidget *>(QStringLiteral("workoutSets"));
+    QVERIFY(copyBtn && table);
+    QVERIFY(copyBtn->isEnabled());
+    QCOMPARE(table->rowCount(), 0);
+
+    copyBtn->click();
+    QCOMPARE(table->rowCount(), 2);
+    QCOMPARE(qobject_cast<QSpinBox *>(table->cellWidget(0, 1))->value(), 1);
+    QCOMPARE(qobject_cast<QSpinBox *>(table->cellWidget(0, 2))->value(), 10);
+    QCOMPARE(qobject_cast<QDoubleSpinBox *>(table->cellWidget(0, 3))->value(), 60.0);
+    QCOMPARE(qobject_cast<QSpinBox *>(table->cellWidget(1, 1))->value(), 2);
+    QCOMPARE(qobject_cast<QSpinBox *>(table->cellWidget(1, 2))->value(), 8);
+    QCOMPARE(qobject_cast<QDoubleSpinBox *>(table->cellWidget(1, 3))->value(), 65.0);
+
+    // Copiar una segunda vez continúa la numeración sin duplicar series.
+    copyBtn->click();
+    QCOMPARE(table->rowCount(), 4);
+    QCOMPARE(qobject_cast<QSpinBox *>(table->cellWidget(2, 1))->value(), 3);
+    QCOMPARE(qobject_cast<QSpinBox *>(table->cellWidget(3, 1))->value(), 4);
 }
 
 QTEST_MAIN(UiCompatibilityTest)

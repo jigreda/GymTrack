@@ -22,6 +22,27 @@ void CatalogRepository::seedExercises()
     transaction.commit();
 }
 
+QString CatalogRepository::localUserName() const
+{
+    auto query = sql(m_db, QStringLiteral("SELECT name FROM users WHERE id=1"));
+    if (query.next()) {
+        return query.value(0).toString();
+    }
+    return QStringLiteral("Usuario local");
+}
+
+void CatalogRepository::updateLocalUserName(const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty() || trimmed.size() > 80) {
+        throw std::runtime_error("El nombre del perfil debe tener entre 1 y 80 caracteres.");
+    }
+    auto query = sql(m_db, QStringLiteral("UPDATE users SET name=? WHERE id=1"), {trimmed});
+    if (query.numRowsAffected() != 1) {
+        throw std::runtime_error("No se pudo actualizar el perfil local.");
+    }
+}
+
 QVector<Exercise> CatalogRepository::exercises() const
 {
     QVector<Exercise> result;
@@ -37,10 +58,9 @@ QVector<Exercise> CatalogRepository::exercises() const
 
 void CatalogRepository::saveExercise(const Exercise &exercise)
 {
-    if (exercise.id.isEmpty() || exercise.name.trimmed().isEmpty()
-        || !isPplCategory(exercise.category)
-        || exercise.muscleGroup < MuscleGroup::Chest || exercise.muscleGroup > MuscleGroup::Core) {
-        throw std::runtime_error("Revisa el nombre, grupo muscular y categoría del ejercicio.");
+    const QString error = ExerciseCatalog::validationError(exercise);
+    if (!error.isEmpty()) {
+        throw std::runtime_error(error.toStdString());
     }
     // No cambiar la categoría de un ejercicio de una rutina PPL incompatible.
     auto uses = sql(m_db, QStringLiteral(
@@ -66,6 +86,14 @@ void CatalogRepository::archiveExercise(const QString &id)
     auto query = sql(m_db, QStringLiteral("UPDATE exercises SET archived=1 WHERE id=? AND archived=0"), {id});
     if (query.numRowsAffected() != 1) {
         throw std::runtime_error("El ejercicio ya no está disponible.");
+    }
+}
+
+void CatalogRepository::restoreExercise(const QString &id)
+{
+    auto query = sql(m_db, QStringLiteral("UPDATE exercises SET archived=0 WHERE id=? AND archived=1"), {id});
+    if (query.numRowsAffected() != 1) {
+        throw std::runtime_error("El ejercicio no está archivado o no existe.");
     }
 }
 

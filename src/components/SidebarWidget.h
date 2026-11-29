@@ -4,6 +4,7 @@
 #include <QList>
 
 class QButtonGroup;
+class QLabel;
 class StyledButton;
 
 namespace gymtrack {
@@ -30,16 +31,19 @@ public:
 
 public slots:
     void setActiveIndex(int index);
+    void setProfileName(const QString &name);
 
 signals:
     void screenRequested(int index);
     void tutorialRequested();
+    void backupRequested();
 
 private:
     void buildUi();
 
     QButtonGroup *m_navigationGroup = nullptr;
     QList<StyledButton *> m_buttons;
+    QLabel *m_footerTitle = nullptr;
 };
 
 } // namespace gymtrack

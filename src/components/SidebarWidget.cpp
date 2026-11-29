@@ -147,6 +147,18 @@ void SidebarWidget::buildUi()
     root->addWidget(theme::divider(this));
     root->addSpacing(12);
 
+    auto *backupButton = new StyledButton(QStringLiteral("Respaldar datos"),
+                                          QStringLiteral("save"),
+                                          QStringLiteral("navButton"),
+                                          this,
+                                          18,
+                                          theme::color::muted());
+    backupButton->setObjectName(QStringLiteral("backupDatabaseButton"));
+    backupButton->setMinimumHeight(42);
+    backupButton->setToolTip(QStringLiteral("Crear una copia de seguridad de la base SQLite"));
+    connect(backupButton, &QPushButton::clicked, this, &SidebarWidget::backupRequested);
+    root->addWidget(backupButton);
+
     auto *helpButton = new StyledButton(QStringLiteral("Guía rápida"),
                                         QStringLiteral("activity"),
                                         QStringLiteral("navButton"),
@@ -172,11 +184,11 @@ void SidebarWidget::buildUi()
 
     auto *footerText = new QVBoxLayout();
     footerText->setSpacing(2);
-    auto *footerTitle = new QLabel(QStringLiteral("Perfil local"), footerCard);
-    footerTitle->setObjectName(QStringLiteral("footerTitle"));
+    m_footerTitle = new QLabel(QStringLiteral("Perfil local"), footerCard);
+    m_footerTitle->setObjectName(QStringLiteral("footerTitle"));
     auto *footerSubtitle = new QLabel(QStringLiteral("SQLite · guardado en tu equipo"), footerCard);
     footerSubtitle->setObjectName(QStringLiteral("footerSubtitle"));
-    footerText->addWidget(footerTitle);
+    footerText->addWidget(m_footerTitle);
     footerText->addWidget(footerSubtitle);
 
     footerLayout->addWidget(dot);
@@ -193,6 +205,13 @@ void SidebarWidget::setActiveIndex(int index)
     }
     if (auto *button = m_navigationGroup->button(index)) {
         button->setChecked(true);
+    }
+}
+
+void SidebarWidget::setProfileName(const QString &name)
+{
+    if (m_footerTitle && !name.trimmed().isEmpty()) {
+        m_footerTitle->setText(name.trimmed());
     }
 }
 

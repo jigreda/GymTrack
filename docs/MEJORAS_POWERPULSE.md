@@ -5,7 +5,7 @@
 **Remote:** `https://github.com/jigreda/GymTrack.git`  
 **Base de trabajo inicial:** `7a7b071`  
 **Merge local autorizado:** `dc5d80a Merge branch 'main' into feature/redesign-powerpulse`  
-**Push / PR / merge hacia `main`: NO** (sin autorización)
+**Push / PR / merge hacia `main`:** Integrado en `main` mediante PR #4 (`dacb195`, 2026-11-29). *(Originalmente trabajado en local antes de autorizar el PR.)*
 
 ---
 
@@ -196,8 +196,6 @@ Nota: el entorno permitió generar los PNG y el test de captura pasó, pero la h
 ## 8. Limitaciones
 
 - No se hicieron aserciones de ratón/teclado sobre la GUI real; la verificación visual es por capturas offscreen y apertura/respuesta del proceso.
-- No se hizo push, PR ni merge hacia `main`.
-- `origin/feature/redesign-powerpulse` sigue en `7a7b071`; todo el trabajo quedó **local**.
 - No se implementaron tareas del módulo de ejercicios (Wilber) ni cambios funcionales allí.
 - No se añadieron dependencias, QML, APIs, cloud, autenticación, nutrición ni IA.
 - No se calcula 1RM: solo carga externa real y volumen `kg × reps`.
@@ -223,12 +221,7 @@ El commit de este documento se añade al cerrar la entrega y se reporta en el me
 
 ---
 
-## 10. Estado final de Git
+## 10. Estado de integración en Git
 
-- Rama activa: `feature/redesign-powerpulse`
-- HEAD antes del commit de documentación: `49a89fb`
-- Working tree: limpio antes de crear este documento
-- `git diff --check`: limpio
-- La rama está **ahead 27** respecto a `origin/feature/redesign-powerpulse` (historia local de `main` incorporada con autorización + cambios de esta tarea).
-- `main` local permanece en `2070135` y no fue modificado; está `behind 1` respecto a `origin/main` (`edef97a`), sin push.
-- Sin push, sin PR y sin merge en `main`.
+- Estado al cierre inicial del trabajo local (commit `47c2cff`): rama `feature/redesign-powerpulse` limpia y sin push previo.
+- **Actualización posterior (2026-11-29):** la rama `feature/redesign-powerpulse` fue publicada en `origin` e integrada en `main` mediante **PR #4** (`dacb195 Merge PR #4: Rediseno PowerPulse (rutinas y progreso)`).

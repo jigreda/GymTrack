@@ -28,14 +28,21 @@ public:
     explicit GymSession(const QString &databasePath, QObject *parent = nullptr);
     ~GymSession() override;
 
+    QString userName() const { return m_userName; }
+    bool updateUserName(const QString &name);
     const QVector<Exercise> &exercises() const { return m_exercises; }
     const Exercise *findExercise(const QString &id) const;
     QVector<Exercise> filterExercises(TrainingCategory category = TrainingCategory::All,
                                      const QString &search = {},
-                                     MuscleGroup group = MuscleGroup::All) const;
+                                     MuscleGroup group = MuscleGroup::All,
+                                     bool includeArchived = false) const;
+    int archivedExerciseCount() const;
+    ExerciseUsage exerciseUsage(const QString &id) const;
     bool upsertExercise(const Exercise &exercise);
     bool archiveExercise(const QString &id);
+    bool restoreExercise(const QString &id);
     bool importRoutineTemplates();
+    bool backupDatabase(const QString &destinationPath);
     QString lastError() const { return m_error; }
     const QVector<Workout> &workouts() const { return m_workouts; }
     const Workout *findWorkout(const QString &id) const;
@@ -55,12 +62,14 @@ public:
     QStringList exerciseNamesForRoutine(const QString &id) const;
 
 signals:
+    void userProfileChanged(const QString &userName);
     void routinesChanged();
     void exercisesChanged();
     void operationFailed(const QString &message);
     void workoutsChanged();
 
 private:
+    QString m_userName;
     QVector<Routine> m_routines;
     QVector<Exercise> m_exercises;
     QString m_error;

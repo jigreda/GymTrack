@@ -143,6 +143,15 @@ void TutorialTest::firstRunAndManualReopen()
 
 int main(int argc, char *argv[])
 {
+    QTemporaryDir isolatedEnv;
+    if (isolatedEnv.isValid()) {
+        const QByteArray dirBytes = isolatedEnv.path().toUtf8();
+        qputenv("XDG_DATA_HOME", dirBytes);
+        qputenv("XDG_CONFIG_HOME", dirBytes);
+        qputenv("LOCALAPPDATA", dirBytes);
+        qputenv("APPDATA", dirBytes);
+    }
+
     QCoreApplication::setOrganizationName(QStringLiteral("GymTrackTests"));
     QCoreApplication::setApplicationName(QStringLiteral("GymTrackTests"));
 
