@@ -42,6 +42,7 @@ public:
     bool archiveExercise(const QString &id);
     bool restoreExercise(const QString &id);
     bool importRoutineTemplates();
+    bool backupDatabase(const QString &destinationPath);
     QString lastError() const { return m_error; }
     const QVector<Workout> &workouts() const { return m_workouts; }
     const Workout *findWorkout(const QString &id) const;

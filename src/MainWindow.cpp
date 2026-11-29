@@ -11,7 +11,9 @@
 #include "rutinas/RutinasWidget.h"
 #include "tutorial/WelcomeTutorialDialog.h"
 
+#include <QDate>
 #include <QDialog>
+#include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -141,6 +143,7 @@ void MainWindow::buildUi()
             this, &MainWindow::syncUserProfile);
     connect(m_sidebar, &gymtrack::SidebarWidget::screenRequested, this, &MainWindow::showScreen);
     connect(m_sidebar, &gymtrack::SidebarWidget::tutorialRequested, this, &MainWindow::openTutorial);
+    connect(m_sidebar, &gymtrack::SidebarWidget::backupRequested, this, &MainWindow::backupDatabase);
     connect(m_stack, &QStackedWidget::currentChanged, this, &MainWindow::updateTopBar);
     connect(m_stack, &QStackedWidget::currentChanged,
             m_sidebar, &gymtrack::SidebarWidget::setActiveIndex);
@@ -249,6 +252,31 @@ void MainWindow::editLocalProfile()
     if (!m_session->updateUserName(updated)) {
         QMessageBox::warning(this, QStringLiteral("No se pudo actualizar"), m_session->lastError());
     }
+}
+
+void MainWindow::backupDatabase()
+{
+    if (!m_session) {
+        return;
+    }
+    const QString suggestedName = QStringLiteral("gymtrack_respaldo_%1.sqlite")
+            .arg(QDate::currentDate().toString(Qt::ISODate));
+    const QString destination = QFileDialog::getSaveFileName(
+        this,
+        QStringLiteral("Guardar respaldo de GymTrack"),
+        suggestedName,
+        QStringLiteral("Base SQLite (*.sqlite);;Todos los archivos (*)"));
+    if (destination.isEmpty()) {
+        return;
+    }
+    if (!m_session->backupDatabase(destination)) {
+        QMessageBox::warning(this, QStringLiteral("Error al respaldar"), m_session->lastError());
+        return;
+    }
+    QMessageBox::information(
+        this,
+        QStringLiteral("Respaldo completado"),
+        QStringLiteral("Se guardó una copia segura de tu base de datos en:\n%1").arg(destination));
 }
 
 void MainWindow::syncUserProfile(const QString &userName)

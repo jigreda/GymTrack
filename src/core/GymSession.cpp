@@ -208,6 +208,15 @@ bool GymSession::importRoutineTemplates()
     return true;
 }
 
+bool GymSession::backupDatabase(const QString &destinationPath)
+{
+    try {
+        m_database->backupTo(destinationPath);
+        m_error.clear();
+        return true;
+    } catch (const std::exception &error) { return fail(error); }
+}
+
 QStringList GymSession::routineNames() const
 {
     QStringList names;

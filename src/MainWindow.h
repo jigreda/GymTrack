@@ -32,6 +32,7 @@ private slots:
     void updateTopBar(int index);
     void performGlobalSearch();
     void editLocalProfile();
+    void backupDatabase();
     void syncUserProfile(const QString &userName);
     void openTutorial();
     void showFirstRunTutorial();

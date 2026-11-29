@@ -147,6 +147,18 @@ void SidebarWidget::buildUi()
     root->addWidget(theme::divider(this));
     root->addSpacing(12);
 
+    auto *backupButton = new StyledButton(QStringLiteral("Respaldar datos"),
+                                          QStringLiteral("save"),
+                                          QStringLiteral("navButton"),
+                                          this,
+                                          18,
+                                          theme::color::muted());
+    backupButton->setObjectName(QStringLiteral("backupDatabaseButton"));
+    backupButton->setMinimumHeight(42);
+    backupButton->setToolTip(QStringLiteral("Crear una copia de seguridad de la base SQLite"));
+    connect(backupButton, &QPushButton::clicked, this, &SidebarWidget::backupRequested);
+    root->addWidget(backupButton);
+
     auto *helpButton = new StyledButton(QStringLiteral("Guía rápida"),
                                         QStringLiteral("activity"),
                                         QStringLiteral("navButton"),
