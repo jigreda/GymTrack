@@ -5,6 +5,7 @@
 #include <QVector>
 
 class QButtonGroup;
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -38,7 +39,9 @@ private:
     QLineEdit *m_searchEdit = nullptr;
     QComboBox *m_groupCombo = nullptr;
     QButtonGroup *m_categoryGroup = nullptr;
+    QCheckBox *m_showArchivedCheck = nullptr;
     QTableWidget *m_table = nullptr;
+    QLabel *m_emptyState = nullptr;
     QLabel *m_tableTitle = nullptr;
     QLabel *m_filterHint = nullptr;
 };
