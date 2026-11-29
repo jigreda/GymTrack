@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QComboBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -110,6 +111,8 @@ private slots:
     void routinesScreenShowsSelectedExercises();
     void progressScreenKeepsFilterControl();
     void sidebarKeepsNavigationAndHelp();
+    void localUserProfilePersistsAndUpdatesSidebar();
+    void externalSearchFiltersExercisesAndRoutines();
 };
 
 void UiCompatibilityTest::catalogFilterUi()
@@ -188,6 +191,51 @@ void UiCompatibilityTest::sidebarKeepsNavigationAndHelp()
     routinesButton->click();
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.at(0).at(0).toInt(), static_cast<int>(SidebarWidget::Rutinas));
+}
+
+void UiCompatibilityTest::localUserProfilePersistsAndUpdatesSidebar()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("profile.sqlite"));
+
+    {
+        GymSession session(path);
+        QCOMPARE(session.userName(), QStringLiteral("Usuario local"));
+        QSignalSpy spy(&session, &GymSession::userProfileChanged);
+        QVERIFY(!session.updateUserName(QStringLiteral("   ")));
+        QCOMPARE(spy.count(), 0);
+        QVERIFY(session.updateUserName(QStringLiteral("Wilber")));
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(session.userName(), QStringLiteral("Wilber"));
+
+        SidebarWidget sidebar;
+        sidebar.setProfileName(session.userName());
+        auto *footerTitle = sidebar.findChild<QLabel *>(QStringLiteral("footerTitle"));
+        QVERIFY(footerTitle);
+        QCOMPARE(footerTitle->text(), QStringLiteral("Wilber"));
+    }
+
+    GymSession reopened(path);
+    QCOMPARE(reopened.userName(), QStringLiteral("Wilber"));
+}
+
+void UiCompatibilityTest::externalSearchFiltersExercisesAndRoutines()
+{
+    GymSession session;
+    QVERIFY(session.importRoutineTemplates());
+
+    EjerciciosWidget ejercicios(&session, nullptr);
+    ejercicios.applyExternalSearch(QStringLiteral("Sentadilla"));
+    auto *table = ejercicios.findChild<QTableWidget *>(QStringLiteral("exercisesTable"));
+    QVERIFY(table);
+    QCOMPARE(table->rowCount(), ExerciseCatalog::filter(TrainingCategory::All, QStringLiteral("Sentadilla")).size());
+
+    RutinasWidget rutinas(&session, nullptr);
+    rutinas.applyExternalSearch(QStringLiteral("Pull"));
+    auto *searchEdit = rutinas.findChild<QLineEdit *>(QStringLiteral("formInput"));
+    QVERIFY(searchEdit);
+    QCOMPARE(searchEdit->text(), QStringLiteral("Pull"));
 }
 
 QTEST_MAIN(UiCompatibilityTest)

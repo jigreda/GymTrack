@@ -624,10 +624,25 @@ void RutinasWidget::removeSelectedExercise()
         rememberSelectedExercise(m_detailTable->currentRow());
     }
     if (m_selectedExerciseId.isEmpty()) {
-        theme::showDemoNotice(this, QStringLiteral("Selecciona un ejercicio de la tabla para quitarlo."));
+        QMessageBox::information(this,
+                                 QStringLiteral("Quitar ejercicio"),
+                                 QStringLiteral("Selecciona un ejercicio de la tabla para quitarlo."));
         return;
     }
     removeExerciseFromRoutine(m_selectedExerciseId);
+}
+
+void RutinasWidget::applyExternalSearch(const QString &query)
+{
+    if (m_filterGroup) {
+        if (QAbstractButton *allButton = m_filterGroup->button(0)) {
+            allButton->setChecked(true);
+        }
+    }
+    if (m_searchEdit) {
+        m_searchEdit->setText(query.trimmed());
+    }
+    rebuildRoutineCards();
 }
 
 void RutinasWidget::deleteCurrentRoutine()

@@ -25,6 +25,7 @@ class EjerciciosWidget : public QWidget
 public:
     explicit EjerciciosWidget(QWidget *parent = nullptr);
     EjerciciosWidget(core::GymSession *session, QWidget *parent);
+    void applyExternalSearch(const QString &query);
 
 private slots:
     void applyFilters();

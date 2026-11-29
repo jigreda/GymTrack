@@ -332,6 +332,25 @@ void EjerciciosWidget::openNewExerciseDialog()
     dialog.exec();
 }
 
+void EjerciciosWidget::applyExternalSearch(const QString &query)
+{
+    if (m_groupCombo) {
+        m_groupCombo->setCurrentIndex(0);
+    }
+    if (m_categoryGroup) {
+        if (QAbstractButton *button = m_categoryGroup->button(0)) {
+            button->setChecked(true);
+        }
+    }
+    if (m_showArchivedCheck) {
+        m_showArchivedCheck->setChecked(false);
+    }
+    if (m_searchEdit) {
+        m_searchEdit->setText(query.trimmed());
+    }
+    applyFilters();
+}
+
 void EjerciciosWidget::clearFilters()
 {
     if (m_searchEdit) {

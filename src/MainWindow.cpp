@@ -15,8 +15,10 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPixmap>
 #include <QPushButton>
 #include <QSettings>
@@ -42,6 +44,7 @@ MainWindow::MainWindow(QWidget *parent)
     resize(QSize(1440, 900));
     m_session = new gymtrack::core::GymSession(gymtrack::persistence::Database::defaultPath(), this);
     buildUi();
+    syncUserProfile(m_session->userName());
     m_stack->setCurrentIndex(0);
     updateTopBar(0);
 
@@ -99,55 +102,43 @@ void MainWindow::buildUi()
                               .pixmap(QSize(16, 16)));
     m_searchEdit = new QLineEdit(searchBox);
     m_searchEdit->setObjectName(QStringLiteral("searchEdit"));
-    m_searchEdit->setPlaceholderText(QStringLiteral("Buscar en GymTrack..."));
-    m_searchEdit->setToolTip(QStringLiteral("Búsqueda visual (sin consultas reales)"));
+    m_searchEdit->setPlaceholderText(QStringLiteral("Buscar ejercicios o rutinas... (Enter)"));
+    m_searchEdit->setToolTip(QStringLiteral("Busca en tus rutinas o en el catálogo de ejercicios y pulsa Enter"));
     searchLayout->addWidget(searchIcon);
     searchLayout->addWidget(m_searchEdit);
 
-    auto *notifications = new QPushButton(topBar);
-    notifications->setObjectName(QStringLiteral("iconButton"));
-    notifications->setIcon(gymtrack::theme::icon(QStringLiteral("bell"),
-                                                 gymtrack::theme::color::text(), 18));
-    notifications->setIconSize(QSize(18, 18));
-    notifications->setFixedSize(QSize(40, 40));
-    notifications->setCursor(Qt::PointingHandCursor);
-    notifications->setToolTip(QStringLiteral("Notificaciones (demostración)"));
-    connect(notifications, &QPushButton::clicked, this, []() {
-        gymtrack::theme::showDemoNotice(nullptr,
-                                        QStringLiteral("No tienes notificaciones nuevas en esta demo."));
-    });
-
-    auto *avatar = new QFrame(topBar);
-    avatar->setObjectName(QStringLiteral("avatarButton"));
-    avatar->setFixedSize(QSize(36, 36));
-    avatar->setToolTip(QStringLiteral("Usuario genérico"));
-    auto *avatarLayout = new QHBoxLayout(avatar);
-    avatarLayout->setContentsMargins(0, 0, 0, 0);
-    auto *avatarIcon = new QLabel(avatar);
-    avatarIcon->setPixmap(gymtrack::theme::icon(QStringLiteral("user"),
-                                                QColor(QStringLiteral("#FFFFFF")), 18)
-                              .pixmap(QSize(18, 18)));
-    avatarIcon->setAlignment(Qt::AlignCenter);
-    avatarLayout->addWidget(avatarIcon);
+    m_profileButton = new QPushButton(topBar);
+    m_profileButton->setObjectName(QStringLiteral("ghostButton"));
+    m_profileButton->setIcon(gymtrack::theme::icon(QStringLiteral("user"),
+                                                   gymtrack::theme::color::text(), 16));
+    m_profileButton->setIconSize(QSize(16, 16));
+    m_profileButton->setMinimumHeight(38);
+    m_profileButton->setCursor(Qt::PointingHandCursor);
+    m_profileButton->setToolTip(QStringLiteral("Editar nombre del perfil local"));
+    connect(m_profileButton, &QPushButton::clicked, this, &MainWindow::editLocalProfile);
 
     topLayout->addLayout(titleColumn, 1);
     topLayout->addWidget(searchBox);
-    topLayout->addWidget(notifications);
-    topLayout->addWidget(avatar);
+    topLayout->addWidget(m_profileButton);
 
     // --- Stack de pantallas ---
     m_stack = new QStackedWidget(central);
     auto *dashboard = new gymtrack::DashboardWidget(m_session, m_stack);
     connect(dashboard, &gymtrack::DashboardWidget::screenRequested, this, &MainWindow::showScreen);
+    m_ejercicios = new gymtrack::EjerciciosWidget(m_session, m_stack);
+    m_rutinas = new gymtrack::RutinasWidget(m_session, m_stack);
     m_stack->addWidget(dashboard);
-    m_stack->addWidget(new gymtrack::EjerciciosWidget(m_session, m_stack));
-    m_stack->addWidget(new gymtrack::RutinasWidget(m_session, m_stack));
+    m_stack->addWidget(m_ejercicios);
+    m_stack->addWidget(m_rutinas);
     m_stack->addWidget(new gymtrack::ProgresoWidget(m_session, m_stack));
 
     rightColumn->addWidget(topBar);
     rightColumn->addWidget(m_stack, 1);
     root->addLayout(rightColumn, 1);
 
+    connect(m_searchEdit, &QLineEdit::returnPressed, this, &MainWindow::performGlobalSearch);
+    connect(m_session, &gymtrack::core::GymSession::userProfileChanged,
+            this, &MainWindow::syncUserProfile);
     connect(m_sidebar, &gymtrack::SidebarWidget::screenRequested, this, &MainWindow::showScreen);
     connect(m_sidebar, &gymtrack::SidebarWidget::tutorialRequested, this, &MainWindow::openTutorial);
     connect(m_stack, &QStackedWidget::currentChanged, this, &MainWindow::updateTopBar);
@@ -196,5 +187,79 @@ void MainWindow::updateTopBar(int index)
         return;
     }
     m_screenTitle->setText(tr(info[index].title));
-    m_screenSubtitle->setText(tr(info[index].subtitle));
+    if (index == 0 && m_session && !m_session->userName().isEmpty()) {
+        m_screenSubtitle->setText(QStringLiteral("Panel general · %1").arg(m_session->userName()));
+    } else {
+        m_screenSubtitle->setText(tr(info[index].subtitle));
+    }
+}
+
+void MainWindow::performGlobalSearch()
+{
+    if (!m_searchEdit || !m_session) {
+        return;
+    }
+    const QString query = m_searchEdit->text().trimmed();
+    if (query.isEmpty()) {
+        return;
+    }
+
+    auto hasRoutineMatch = [&]() {
+        for (const auto &routine : m_session->routines()) {
+            if (routine.name.contains(query, Qt::CaseInsensitive)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const bool onRoutines = m_stack && m_stack->currentIndex() == gymtrack::SidebarWidget::Rutinas;
+    const bool routineMatch = hasRoutineMatch();
+    const bool exerciseMatch = !m_session->filterExercises(gymtrack::core::TrainingCategory::All, query).isEmpty();
+
+    if ((onRoutines && routineMatch) || (!exerciseMatch && routineMatch)) {
+        showScreen(gymtrack::SidebarWidget::Rutinas);
+        if (m_rutinas) {
+            m_rutinas->applyExternalSearch(query);
+        }
+    } else {
+        showScreen(gymtrack::SidebarWidget::Ejercicios);
+        if (m_ejercicios) {
+            m_ejercicios->applyExternalSearch(query);
+        }
+    }
+}
+
+void MainWindow::editLocalProfile()
+{
+    if (!m_session) {
+        return;
+    }
+    bool ok = false;
+    const QString updated = QInputDialog::getText(
+        this,
+        QStringLiteral("Perfil local"),
+        QStringLiteral("Nombre del perfil local:"),
+        QLineEdit::Normal,
+        m_session->userName(),
+        &ok);
+    if (!ok) {
+        return;
+    }
+    if (!m_session->updateUserName(updated)) {
+        QMessageBox::warning(this, QStringLiteral("No se pudo actualizar"), m_session->lastError());
+    }
+}
+
+void MainWindow::syncUserProfile(const QString &userName)
+{
+    if (m_profileButton) {
+        m_profileButton->setText(userName);
+    }
+    if (m_sidebar) {
+        m_sidebar->setProfileName(userName);
+    }
+    if (m_stack && m_stack->currentIndex() == 0 && m_screenSubtitle) {
+        m_screenSubtitle->setText(QStringLiteral("Panel general · %1").arg(userName));
+    }
 }

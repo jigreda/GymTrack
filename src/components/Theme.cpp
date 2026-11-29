@@ -94,17 +94,6 @@ void applyShadow(QWidget *target, int blurRadius, int verticalOffset, const QCol
     target->setGraphicsEffect(effect);
 }
 
-void showDemoNotice(QWidget *parent, const QString &message, const QString &title)
-{
-    QMessageBox notice(parent);
-    notice.setWindowTitle(title);
-    notice.setText(message);
-    notice.setIcon(QMessageBox::Information);
-    notice.setStandardButtons(QMessageBox::Ok);
-    notice.setDefaultButton(QMessageBox::Ok);
-    notice.exec();
-}
-
 void configureTable(QTableWidget *table, const QStringList &headers, int rowHeight)
 {
     if (!table) {
@@ -183,15 +172,6 @@ WorkoutTableActions makeWorkoutActions(QWidget *parent)
     layout->addWidget(edit);
     layout->addWidget(remove);
     return WorkoutTableActions{container, detail, edit, remove};
-}
-
-QLabel *demoBadge(QWidget *parent)
-{
-    auto *badge = new QLabel(QStringLiteral("DEMO"), parent);
-    badge->setObjectName(QStringLiteral("demoBadge"));
-    badge->setAlignment(Qt::AlignCenter);
-    badge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    return badge;
 }
 
 QFrame *divider(QWidget *parent)
