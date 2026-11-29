@@ -6,11 +6,12 @@ registrar entrenamientos y consultar el progreso real de un perfil local.
 ## Estado actual
 
 - Catálogo inicial de ejercicios clasificados en Push/Pull/Legs.
-- Alta, edición, búsqueda, filtros y archivado de ejercicios.
+- Alta, edición, búsqueda, filtros, archivado y **restauración** de ejercicios, con estado vacío y validación de nombres duplicados.
 - Creación, edición, duplicación, búsqueda, filtrado y reordenamiento de rutinas con selección manual de ejercicios y guardado automático.
 - Objetivos de series, repeticiones y peso independientes del entrenamiento realizado.
-- Registro multiejercicio y multiserie con objetivo de rutina, referencia de la última sesión real y comparación del borrador; edición y eliminación del historial.
-- Historial agrupado por entrenamiento con detalle desplegable por serie, filtros rápidos (7 días, 30 días, Todo, Personalizado) y filtro por rutina/ejercicio.
+- Registro multiejercicio y multiserie con objetivo de rutina, referencia de la última sesión real, **copia rápida de la última sesión** y comparación del borrador; edición y eliminación del historial.
+- Historial agrupado por entrenamiento con detalle desplegable por serie, filtros rápidos (7 días, 30 días, Todo, Personalizado), filtro por rutina/ejercicio y **exportación a CSV** (`ProgressExporter`).
+- **Perfil local editable** persistido en SQLite, **búsqueda global** desde la barra superior y **respaldo en caliente** (`VACUUM INTO`) desde la barra lateral.
 - Persistencia local con **SQLite mediante Qt SQL**, sin servidor.
 - Estadísticas, récords (con repeticiones) y gráficos derivados del historial, sin entrenamientos ficticios.
 - Tutorial de bienvenida con preferencias independientes en `QSettings`.
@@ -103,10 +104,15 @@ Con la organización y aplicación actuales, las ubicaciones habituales son:
 No se escribe en el directorio del ejecutable ni en el repositorio. Los archivos
 de base de datos están excluidos de Git.
 
-**Respaldo manual:** cerrar todas las instancias de GymTrack y copiar el archivo
-a una ubicación segura. Para restaurar, cerrar la aplicación, respaldar la base
-actual y reemplazarla por la copia. No copiar una base abierta sin usar la API de
-respaldo de SQLite. El tutorial utiliza `QSettings`, no este archivo.
+**Respaldo desde la interfaz:** utiliza **Respaldar datos** en la barra lateral
+para generar una copia consistente en caliente mediante `VACUUM INTO` sin cerrar
+la aplicación.
+
+**Respaldo y restauración manual:** cerrar todas las instancias de GymTrack y
+copiar el archivo a una ubicación segura. Para restaurar, cerrar la aplicación,
+respaldar la base actual y reemplazarla por la copia. No copiar manualmente una
+base abierta sin usar el respaldo integrado o la API de respaldo de SQLite. El
+tutorial utiliza `QSettings`, no este archivo.
 
 No hay autenticación, cifrado, sincronización ni perfiles seleccionables. El
 archivo contiene información personal: protegerlo con los permisos y mecanismos

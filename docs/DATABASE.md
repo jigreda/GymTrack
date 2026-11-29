@@ -156,9 +156,13 @@ ejercicio sin carga externa); no se estima el peso corporal ni la asistencia.
 
 ## Respaldo y limitaciones
 
-Cerrar todas las instancias antes de copiar/restaurar `gymtrack.sqlite`.
-Conservar la copia anterior antes de restaurar otra. Un respaldo en caliente
-debe utilizar SQLite Backup API, aún no expuesta en la interfaz.
+La aplicación expone **Respaldar datos** en la interfaz (`Database::backupTo` →
+`GymSession::backupDatabase`), que ejecuta `VACUUM INTO` hacia un archivo
+temporal en el directorio destino y lo renombra al completar, creando una copia
+compactada y consistente en caliente sin sobrescribir la base activa.
+
+Para restaurar una copia, cerrar todas las instancias de GymTrack, conservar la
+base actual como respaldo previo y reemplazar `gymtrack.sqlite` por la copia.
 
 No hay cifrado ni contraseña; proteger el archivo y sus copias con las
 herramientas del sistema. No hay sincronización entre instancias abiertas.
