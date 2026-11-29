@@ -37,6 +37,7 @@ private slots:
 private:
     void buildUi();
     void addSet();
+    void copyPreviousExerciseSets();
     void appendRow(const QString &exerciseId, const QString &name, const core::WorkoutSet &set);
     void saveWorkout();
     void refreshSummary();
@@ -68,6 +69,7 @@ private:
     QLabel *m_comparisonNoteLabel = nullptr;
     QLabel *m_summaryLabel = nullptr;
     QLabel *m_emptyStateLabel = nullptr;
+    QPushButton *m_copyPreviousButton = nullptr;
     QPushButton *m_saveButton = nullptr;
 };
 

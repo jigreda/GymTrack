@@ -225,11 +225,22 @@ void WorkoutDialog::buildUi()
     addField(QStringLiteral("Peso realizado"), m_weightSpin);
     contentLayout->addLayout(inputsRow);
 
+    auto *setActionsRow = new QHBoxLayout();
+    setActionsRow->setSpacing(10);
     auto *add = new StyledButton(QStringLiteral("Agregar serie"), QStringLiteral("plus"),
                                  QStringLiteral("addWorkoutSet"), content, 16);
     add->setObjectName(QStringLiteral("addWorkoutSet"));
     add->setMinimumHeight(38);
-    contentLayout->addWidget(add, 0, Qt::AlignLeft);
+    m_copyPreviousButton = new StyledButton(QStringLiteral("Copiar última sesión"), QStringLiteral("layers"),
+                                            QStringLiteral("ghostButton"), content, 16);
+    m_copyPreviousButton->setObjectName(QStringLiteral("copyPreviousSets"));
+    m_copyPreviousButton->setMinimumHeight(38);
+    m_copyPreviousButton->setToolTip(QStringLiteral("Copia las series registradas en la última sesión de este ejercicio"));
+    m_copyPreviousButton->setEnabled(false);
+    setActionsRow->addWidget(add);
+    setActionsRow->addWidget(m_copyPreviousButton);
+    setActionsRow->addStretch(1);
+    contentLayout->addLayout(setActionsRow);
 
     m_setsTable = new QTableWidget(content);
     m_setsTable->setObjectName(QStringLiteral("workoutSets"));
@@ -283,6 +294,7 @@ void WorkoutDialog::buildUi()
 
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(add, &QPushButton::clicked, this, &WorkoutDialog::addSet);
+    connect(m_copyPreviousButton, &QPushButton::clicked, this, &WorkoutDialog::copyPreviousExerciseSets);
     connect(m_saveButton, &QPushButton::clicked, this, &WorkoutDialog::saveWorkout);
     connect(m_dateEdit, &QDateEdit::dateChanged, this, [this]() {
         refreshTargetAndPrevious(false);
@@ -426,6 +438,50 @@ void WorkoutDialog::appendRow(const QString &id, const QString &name, const core
     updateSaveState();
 }
 
+void WorkoutDialog::copyPreviousExerciseSets()
+{
+    if (!m_session || !m_exerciseCombo || m_exerciseCombo->currentIndex() < 0) {
+        return;
+    }
+    const QString exerciseId = selectedExerciseId();
+    const QString exerciseName = m_exerciseCombo->currentText();
+    const auto previous = services::previousSessionForExercise(
+        m_session->workouts(), exerciseId, m_dateEdit->date(), m_editing ? m_workout.id : QString());
+    if (!previous.found) {
+        return;
+    }
+
+    int nextSetNumber = 1;
+    for (int row = 0; row < m_setsTable->rowCount(); ++row) {
+        const auto *item = m_setsTable->item(row, 0);
+        auto *setSpin = qobject_cast<QSpinBox *>(m_setsTable->cellWidget(row, 1));
+        if (item && setSpin && item->data(Qt::UserRole).toString() == exerciseId) {
+            nextSetNumber = qMax(nextSetNumber, setSpin->value() + 1);
+        }
+    }
+
+    bool copiedAny = false;
+    for (const auto &exercise : previous.workout.exercises) {
+        if (exercise.exerciseId != exerciseId) {
+            continue;
+        }
+        for (const auto &set : exercise.sets) {
+            if (nextSetNumber > 100) {
+                break;
+            }
+            appendRow(exerciseId, exerciseName, {nextSetNumber++, set.reps, set.weightGrams});
+            copiedAny = true;
+        }
+    }
+
+    if (copiedAny) {
+        m_setSpin->setValue(qMin(100, nextSetNumber));
+        refreshSummary();
+        refreshComparison();
+        updateSaveState();
+    }
+}
+
 void WorkoutDialog::addSet()
 {
     if (selectedExerciseId().isEmpty()) return;
@@ -542,6 +598,7 @@ void WorkoutDialog::refreshTargetAndPrevious(bool applySuggestions)
 
     if (!m_session || exerciseId.isEmpty()) {
         m_previousLabel->setText(QStringLiteral("Todavía no tienes registros para este ejercicio"));
+        if (m_copyPreviousButton) m_copyPreviousButton->setEnabled(false);
         return;
     }
 
@@ -549,8 +606,10 @@ void WorkoutDialog::refreshTargetAndPrevious(bool applySuggestions)
         m_session->workouts(), exerciseId, m_dateEdit->date(), m_editing ? m_workout.id : QString());
     if (!previous.found) {
         m_previousLabel->setText(QStringLiteral("Todavía no tienes registros para este ejercicio"));
+        if (m_copyPreviousButton) m_copyPreviousButton->setEnabled(false);
         return;
     }
+    if (m_copyPreviousButton) m_copyPreviousButton->setEnabled(true);
 
     int setCount = 0;
     QStringList reps;
