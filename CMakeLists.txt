@@ -30,6 +30,8 @@ set(GYMTRACK_CORE_SOURCES
     src/core/WorkoutModels.h
     src/services/ProgressStatistics.h
     src/services/ProgressStatistics.cpp
+    src/services/ProgressExporter.h
+    src/services/ProgressExporter.cpp
     src/core/TrainingTypes.h
     src/core/TrainingTypes.cpp
     src/core/ExerciseCatalog.h
