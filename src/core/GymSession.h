@@ -32,9 +32,13 @@ public:
     const Exercise *findExercise(const QString &id) const;
     QVector<Exercise> filterExercises(TrainingCategory category = TrainingCategory::All,
                                      const QString &search = {},
-                                     MuscleGroup group = MuscleGroup::All) const;
+                                     MuscleGroup group = MuscleGroup::All,
+                                     bool includeArchived = false) const;
+    int archivedExerciseCount() const;
+    ExerciseUsage exerciseUsage(const QString &id) const;
     bool upsertExercise(const Exercise &exercise);
     bool archiveExercise(const QString &id);
+    bool restoreExercise(const QString &id);
     bool importRoutineTemplates();
     QString lastError() const { return m_error; }
     const QVector<Workout> &workouts() const { return m_workouts; }

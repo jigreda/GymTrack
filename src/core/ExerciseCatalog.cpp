@@ -82,13 +82,17 @@ const QVector<Exercise> &ExerciseCatalog::all()
 
 QVector<Exercise> ExerciseCatalog::filter(TrainingCategory category,
                                           const QString &nameSearch,
-                                          MuscleGroup group, const QVector<Exercise> &catalog)
+                                          MuscleGroup group,
+                                          const QVector<Exercise> &catalog,
+                                          bool includeArchived)
 {
     QVector<Exercise> result;
     const QString needle = nameSearch.trimmed();
     for (const Exercise &exercise : catalog) {
-        if (exercise.archived || (category != TrainingCategory::All
-            && category != TrainingCategory::FullBody && exercise.category != category)) {
+        if ((!includeArchived && exercise.archived)
+            || (category != TrainingCategory::All
+                && category != TrainingCategory::FullBody
+                && exercise.category != category)) {
             continue;
         }
         if (group != MuscleGroup::All && exercise.muscleGroup != group) {
@@ -130,6 +134,50 @@ const Exercise *ExerciseCatalog::findById(const QString &id, const QVector<Exerc
 bool ExerciseCatalog::contains(const QString &id)
 {
     return findById(id) != nullptr;
+}
+
+QString ExerciseCatalog::validationError(const Exercise &exercise)
+{
+    if (exercise.id.trimmed().isEmpty()) {
+        return QStringLiteral("El ejercicio necesita un identificador.");
+    }
+    if (exercise.name.trimmed().isEmpty()) {
+        return QStringLiteral("Escribe un nombre para el ejercicio.");
+    }
+    if (!isPplCategory(exercise.category)
+        || exercise.muscleGroup < MuscleGroup::Chest
+        || exercise.muscleGroup > MuscleGroup::Core) {
+        return QStringLiteral("Revisa el nombre, grupo muscular y categoría del ejercicio.");
+    }
+    return {};
+}
+
+bool ExerciseCatalog::hasDuplicateActiveName(const Exercise &candidate,
+                                             const QVector<Exercise> &catalog)
+{
+    const QString targetName = candidate.name.trimmed();
+    if (targetName.isEmpty()) {
+        return false;
+    }
+    for (const Exercise &existing : catalog) {
+        if (existing.archived || existing.id == candidate.id) {
+            continue;
+        }
+        if (existing.name.trimmed().compare(targetName, Qt::CaseInsensitive) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QString ExerciseCatalog::displayCode(const QString &id)
+{
+    const QString trimmed = id.trimmed();
+    // Los ejercicios personalizados usan UUID de 36 caracteres; mostramos un código corto legible.
+    if (trimmed.size() == 36 && trimmed.count(QLatin1Char('-')) == 4) {
+        return QStringLiteral("USR-%1").arg(trimmed.left(6).toUpper());
+    }
+    return trimmed;
 }
 
 } // namespace core

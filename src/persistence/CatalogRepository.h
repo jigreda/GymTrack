@@ -14,6 +14,7 @@ public:
     QVector<core::Routine> routines() const;
     void saveExercise(const core::Exercise &exercise);
     void archiveExercise(const QString &id);
+    void restoreExercise(const QString &id);
     void saveRoutine(const core::Routine &routine);
     void archiveRoutine(const QString &id);
 private:
