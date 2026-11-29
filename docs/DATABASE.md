@@ -6,9 +6,11 @@
 - Una conexión con nombre único por `Database`, restringida al hilo creador.
 - `PRAGMA foreign_keys=ON` en cada conexión; espera de bloqueo de hasta 5 segundos.
 - Perfil local fijo `users.id=1`. El diseño no ofrece todavía multiusuario.
-- Pesos realizados en **gramos enteros**, visualizados en kg con tres decimales.
-  Los modelos existentes de objetivos usan `double` y se convierten a gramos
-  al guardar, después de validar valores finitos y el intervalo admitido.
+- Pesos realizados en **gramos enteros**, visualizados en kg sin ceros finales
+  innecesarios mediante `ProgressStatistics::formatKg()` (conservando la precisión
+  interna en gramos). Los modelos existentes de objetivos usan `double` y se
+  convierten a gramos al guardar, después de validar valores finitos y el
+  intervalo admitido.
 - Fechas de entrenamiento civiles ISO `yyyy-MM-dd`, sin conversión de zona horaria.
 - Caché compartida de lectura en `GymSession`; las vistas no ejecutan SQL.
 - Preferencias del tutorial en `QSettings`, independientes del historial.
@@ -124,16 +126,23 @@ existente no lo volverá a ejecutar. No se soportan descensos de versión.
 
 ## Definición de métricas
 
-Los filtros de fechas son inclusivos. Al elegir un ejercicio, se incluyen
-únicamente sus series y se cuenta una sola vez cada sesión que lo contenga.
+Los filtros de fechas son inclusivos y pueden combinarse con `routineId`
+(rutina específica o entrenamiento libre) y con `exerciseId`. Al elegir un
+ejercicio, se incluyen únicamente sus series y se cuenta una sola vez cada
+sesión que lo contenga.
 
 - **Entrenamientos:** cantidad de sesiones, no cantidad de series.
 - **Días entrenados:** cantidad de fechas distintas con sesiones.
 - **Frecuencia:** sesiones por fecha; dos sesiones en un día cuentan como dos.
 - **Peso máximo:** mayor peso externo realizado, sin estimación de 1RM.
-- **Volumen:** suma de `repeticiones × gramos / 1000`, en kg × repeticiones.
-- **Récord por ejercicio:** mayor peso realizado en el período; ante empate se
-  muestra la fecha más antigua con ese peso.
+- **Volumen:** suma de `repeticiones × gramos / 1000`, en kg × repeticiones
+  (`workoutVolumeGramReps` y `formatVolume`).
+- **Récord por ejercicio:** mayor peso realizado en el período junto con las
+  repeticiones de esa serie (`PersonalRecord::reps`); ante empate se muestra la
+  fecha más antigua con ese peso.
+- **Sesión anterior por ejercicio:** `previousSessionForExercise` consulta la
+  última sesión real registrada del ejercicio excluyendo el entrenamiento en
+  edición.
 - **Rutina más utilizada:** sesiones agrupadas por ID de rutina; ante empate
   se selecciona determinísticamente por ID. Los entrenamientos libres forman
   un grupo separado.

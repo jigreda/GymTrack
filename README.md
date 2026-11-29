@@ -7,11 +7,12 @@ registrar entrenamientos y consultar el progreso real de un perfil local.
 
 - Catálogo inicial de ejercicios clasificados en Push/Pull/Legs.
 - Alta, edición, búsqueda, filtros y archivado de ejercicios.
-- Creación y edición de rutinas con selección manual de ejercicios.
+- Creación, edición, duplicación, búsqueda, filtrado y reordenamiento de rutinas con selección manual de ejercicios y guardado automático.
 - Objetivos de series, repeticiones y peso independientes del entrenamiento realizado.
-- Registro de varios ejercicios y series por entrenamiento; edición y eliminación del historial.
+- Registro multiejercicio y multiserie con objetivo de rutina, referencia de la última sesión real y comparación del borrador; edición y eliminación del historial.
+- Historial agrupado por entrenamiento con detalle desplegable por serie, filtros rápidos (7 días, 30 días, Todo, Personalizado) y filtro por rutina/ejercicio.
 - Persistencia local con **SQLite mediante Qt SQL**, sin servidor.
-- Estadísticas, récords y gráficos derivados del historial, sin entrenamientos ficticios.
+- Estadísticas, récords (con repeticiones) y gráficos derivados del historial, sin entrenamientos ficticios.
 - Tutorial de bienvenida con preferencias independientes en `QSettings`.
 
 Una instalación nueva contiene el catálogo inicial, pero **cero rutinas y cero
@@ -77,12 +78,14 @@ muestra un error y no sustituye los datos por una base vacía.
    pulsa **Agregar serie**. Repite para cada serie/ejercicio.
 5. Revisa o modifica los valores en la tabla y pulsa **Guardar entrenamiento**.
    Cancelar descarta el borrador; cambiar de rutina pide confirmar su descarte.
-6. Consulta Inicio y Progreso. Los filtros por fecha son inclusivos y se pueden
-   combinar con un ejercicio, incluidos los archivados.
+6. Consulta Inicio y Progreso. Puedes usar los filtros rápidos (*7 días*, *30 días*,
+   *Todo*, *Personalizado*) o fechas inclusivas combinadas con una rutina y/o un
+   ejercicio, incluidos los archivados.
 
-Cada fila del historial representa una serie. Sus acciones de editar/eliminar
-afectan al **entrenamiento completo**, no solo a esa fila. Eliminar requiere
-confirmación y elimina permanentemente todas sus series.
+Cada fila del historial representa un **entrenamiento completo** con detalle
+desplegable por serie. Sus acciones (ver detalle, editar y eliminar) operan sobre
+la sesión completa. Eliminar requiere confirmación y elimina permanentemente todas
+sus series.
 
 ## Almacenamiento y respaldo
 
@@ -126,13 +129,17 @@ src/
 tests/              Pruebas Qt Test, SQL, interfaz y reinicio entre procesos
 ```
 
-Las pantallas comparten `GymSession`. Las operaciones se confirman en SQLite
-antes de actualizar la caché y emitir señales. Cada rutina o entrenamiento se
-guarda de forma atómica. El constructor de `GymSession` sin ruta crea una base
-SQLite en memoria para pruebas/previsualizaciones; la aplicación utiliza una
-ruta persistente explícita.
+Las pantallas comparten la fachada `GymSession` (patrón *Facade*), que delega la
+persistencia en repositorios dedicados (`CatalogRepository` y `WorkoutRepository`,
+patrón *Repository*) y notifica cambios mediante señales de Qt (*Observer*). Las
+operaciones se confirman en SQLite antes de actualizar la caché y emitir señales.
+Cada rutina o entrenamiento se guarda de forma atómica. El constructor de
+`GymSession` sin ruta crea una base SQLite en memoria para pruebas/previsualizaciones;
+la aplicación utiliza una ruta persistente explícita.
 
-Detalles del esquema, migraciones y métricas: [docs/DATABASE.md](docs/DATABASE.md).
+Documentación técnica:
+- Esquema, migraciones y métricas: [docs/DATABASE.md](docs/DATABASE.md).
+- Bitácora del rediseño PowerPulse (rutinas y progreso): [docs/MEJORAS_POWERPULSE.md](docs/MEJORAS_POWERPULSE.md).
 
 ## Pruebas
 
@@ -147,8 +154,9 @@ Cobertura:
 - Restricciones, claves foráneas y borrado en cascada del entrenamiento.
 - Preservación del historial al renombrar, editar o archivar.
 - Precisión de pesos en gramos, series múltiples y cancelación.
-- Métricas con datos conocidos y filtros inclusivos.
+- Métricas con datos conocidos, formato numérico y filtros inclusivos/combinados.
 - Persistencia tras finalizar un proceso y abrir otro.
+- Regresiones funcionales de Rutinas (duplicación, reordenamiento, filtros) y Progreso (historial agrupado, comparación de sesiones y objetivos).
 
 Verificado en Linux con Qt 6.12.1, incluyendo AddressSanitizer/UndefinedBehaviorSanitizer
 (detección de fugas desactivada en esa ejecución). El despliegue nativo en
@@ -165,5 +173,5 @@ Se mantiene la separación original de módulos:
 | Jaime | `src/progreso/` |
 
 Repositorio: <https://github.com/jigreda/GymTrack.git>. Rama principal: `main`.
-La integración de persistencia se desarrolla en `feature/database`, con commits
-Conventional Commits en español.
+El desarrollo se organiza por ramas de funcionalidad integradas a `main` mediante
+Pull Requests, con commits Conventional Commits en español.
