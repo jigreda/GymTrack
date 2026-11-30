@@ -38,6 +38,7 @@ private:
     QComboBox *m_groupCombo = nullptr;
     QComboBox *m_categoryCombo = nullptr;
     QPlainTextEdit *m_descriptionEdit = nullptr;
+    QLabel *m_nameHint = nullptr;
     QLabel *m_validationLabel = nullptr;
     QPushButton *m_saveButton = nullptr;
 };

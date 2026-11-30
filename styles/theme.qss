@@ -122,6 +122,12 @@ QPushButton#filterChip:checked {
     border-color: #FF243D;
 }
 
+QLabel#filterStatus {
+    color: #D6D6D6;
+    font-size: 11px;
+    font-weight: 600;
+}
+
 QListWidget#availableList,
 QListWidget#selectedList {
     background-color: #0F0F0F;
@@ -265,6 +271,20 @@ QLabel#formLabel {
 QLabel#fieldHint {
     font-size: 10px;
     color: #7A7A7A;
+}
+
+QLabel#fieldError {
+    font-size: 11px;
+    font-weight: 600;
+    color: #FF6B7D;
+}
+
+QLabel#formValidation {
+    color: #A6A6A6;
+    font-size: 11px;
+    padding: 6px 8px;
+    border-left: 2px solid #E71932;
+    background-color: #141414;
 }
 
 QLabel#emptyStateLabel {
@@ -486,9 +506,11 @@ QPushButton#linkButton:disabled {
 QPushButton#tableActionButton {
     background-color: transparent;
     border: 0;
-    border-radius: 5px;
-    padding: 3px;
+    border-radius: 6px;
+    padding: 4px;
     margin: 1px;
+    min-width: 32px;
+    min-height: 32px;
 }
 
 QPushButton#tableActionButton:hover {
