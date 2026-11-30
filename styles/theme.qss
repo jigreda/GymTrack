@@ -282,6 +282,18 @@ QLabel#autoSaveIndicator {
     letter-spacing: 0.5px;
 }
 
+QLabel#quickActionsTitle {
+    color: #8C8C8C;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+QWidget#quickActions QPushButton {
+    min-height: 40px;
+    font-size: 13px;
+}
+
 QLabel#workoutTarget,
 QLabel#workoutPrevious,
 QLabel#comparisonDelta {
@@ -569,6 +581,12 @@ QFrame#routineCard:hover {
 QFrame#routineCard[selected="true"] {
     background-color: #1A1A1A;
     border: 1px solid #E71932;
+}
+
+/* Las métricas del inicio se diferencian de las tarjetas de rutinas. */
+QWidget#dashboardStats QFrame#statCard {
+    background-color: #121212;
+    border-color: #3A161C;
 }
 
 QLabel#bannerTitle {
