@@ -14,6 +14,7 @@
 #include <QFont>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -75,7 +76,7 @@ QWidget *EjerciciosWidget::buildContent()
 
     auto *categoryRow = new QHBoxLayout();
     categoryRow->setSpacing(8);
-    auto *categoryLabel = new QLabel(QStringLiteral("Categoría"), filterPanel);
+    auto *categoryLabel = new QLabel(QStringLiteral("Filtrar por categoría"), filterPanel);
     categoryLabel->setObjectName(QStringLiteral("formLabel"));
     categoryRow->addWidget(categoryLabel);
 
@@ -104,6 +105,9 @@ QWidget *EjerciciosWidget::buildContent()
 
     auto *controlsRow = new QHBoxLayout();
     controlsRow->setSpacing(12);
+    auto *searchLabel = new QLabel(QStringLiteral("Buscar"), filterPanel);
+    searchLabel->setObjectName(QStringLiteral("formLabel"));
+    controlsRow->addWidget(searchLabel);
 
     auto *searchBox = new QFrame(filterPanel);
     searchBox->setObjectName(QStringLiteral("searchBox"));
@@ -132,7 +136,10 @@ QWidget *EjerciciosWidget::buildContent()
                                          16);
     clearButton->setMinimumHeight(34);
 
+    auto *groupLabel = new QLabel(QStringLiteral("Grupo"), filterPanel);
+    groupLabel->setObjectName(QStringLiteral("formLabel"));
     controlsRow->addWidget(searchBox, 2);
+    controlsRow->addWidget(groupLabel);
     controlsRow->addWidget(m_groupCombo);
     controlsRow->addWidget(clearButton);
 
@@ -155,7 +162,7 @@ QWidget *EjerciciosWidget::buildContent()
     m_tableTitle = new QLabel(QStringLiteral("Ejercicios"), tablePanel);
     m_tableTitle->setObjectName(QStringLiteral("panelTitle"));
     m_filterHint = new QLabel(QStringLiteral("Filtros activos · catálogo local"), tablePanel);
-    m_filterHint->setObjectName(QStringLiteral("mutedLabel"));
+    m_filterHint->setObjectName(QStringLiteral("filterStatus"));
     tableHeader->addWidget(m_tableTitle);
     tableHeader->addWidget(m_filterHint);
     tableHeader->addStretch(1);
@@ -167,6 +174,17 @@ QWidget *EjerciciosWidget::buildContent()
                            QStringLiteral("Grupo muscular"), QStringLiteral("Categoría"),
                            QStringLiteral("Descripción"), QStringLiteral("Acciones")},
                           44);
+    auto *tableHeaderView = m_table->horizontalHeader();
+    tableHeaderView->setSectionResizeMode(0, QHeaderView::Fixed);
+    m_table->setColumnWidth(0, 90);
+    tableHeaderView->setSectionResizeMode(1, QHeaderView::Stretch);
+    tableHeaderView->setSectionResizeMode(2, QHeaderView::Fixed);
+    m_table->setColumnWidth(2, 146);
+    tableHeaderView->setSectionResizeMode(3, QHeaderView::Fixed);
+    m_table->setColumnWidth(3, 104);
+    tableHeaderView->setSectionResizeMode(4, QHeaderView::Stretch);
+    tableHeaderView->setSectionResizeMode(5, QHeaderView::Fixed);
+    m_table->setColumnWidth(5, 112);
 
     m_emptyState = new QLabel(QStringLiteral("No se encontraron ejercicios con los filtros actuales."),
                               tablePanel);
@@ -212,7 +230,7 @@ void EjerciciosWidget::applyFilters()
         m_tableTitle->setText(QStringLiteral("Ejercicios (%1)").arg(exercises.size()));
     }
     if (m_filterHint) {
-        QString hint = QStringLiteral("Filtro: %1 · grupo: %2")
+        QString hint = QStringLiteral("Categoría activa: %1 · grupo: %2")
                 .arg(core::categoryLabel(category), m_groupCombo->currentText());
         if (includeArchived) {
             hint += QStringLiteral(" · incluye archivados");

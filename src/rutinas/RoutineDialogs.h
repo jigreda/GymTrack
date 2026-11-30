@@ -39,9 +39,11 @@ private slots:
     void removeSelectedExercise();
     void updateSelectedParams();
     void saveRoutine();
+    void confirmCancel();
 
 private:
     void buildUi(bool editing);
+    bool hasUnsavedChanges() const;
     void rebuildAvailableList();
     void rebuildSelectedList();
     void applyEditedParams();
@@ -49,6 +51,7 @@ private:
     QString parameterValidationError() const;
 
     core::Routine m_working;
+    core::Routine m_original;
     QVector<core::Exercise> m_catalog;
     QLineEdit *m_nameEdit = nullptr;
     QPlainTextEdit *m_descriptionEdit = nullptr;

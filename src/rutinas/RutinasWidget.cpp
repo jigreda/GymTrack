@@ -86,9 +86,15 @@ QWidget *RutinasWidget::buildContent()
     leftLayout->setContentsMargins(16, 16, 16, 16);
     leftLayout->setSpacing(12);
 
-    auto *leftTitle = new QLabel(QStringLiteral("MIS RUTINAS"), leftPanel);
+    auto *leftTitle = new QLabel(QStringLiteral("1 · MIS RUTINAS"), leftPanel);
     leftTitle->setObjectName(QStringLiteral("navSectionLabel"));
     leftLayout->addWidget(leftTitle);
+
+    auto *flowHint = new QLabel(
+        QStringLiteral("Selecciona una rutina y elige los ejercicios uno a uno."), leftPanel);
+    flowHint->setObjectName(QStringLiteral("routineFlowHint"));
+    flowHint->setWordWrap(true);
+    leftLayout->addWidget(flowHint);
 
     m_searchEdit = new QLineEdit(leftPanel);
     m_searchEdit->setObjectName(QStringLiteral("formInput"));
@@ -141,6 +147,10 @@ QWidget *RutinasWidget::buildContent()
     rightLayout->setContentsMargins(20, 18, 20, 18);
     rightLayout->setSpacing(14);
 
+    auto *rightTitle = new QLabel(QStringLiteral("2 · RUTINA ACTUAL"), rightPanel);
+    rightTitle->setObjectName(QStringLiteral("navSectionLabel"));
+    rightLayout->addWidget(rightTitle);
+
     m_detailTitle = new QLabel(QStringLiteral("Push"), rightPanel);
     m_detailTitle->setObjectName(QStringLiteral("sectionTitle"));
     m_detailDescription = new QLabel(rightPanel);
@@ -151,8 +161,10 @@ QWidget *RutinasWidget::buildContent()
     rightLayout->addWidget(m_detailDescription);
     rightLayout->addWidget(theme::divider(rightPanel));
 
-    auto *controls = new QHBoxLayout();
-    controls->setSpacing(8);
+    auto *primaryActions = new QHBoxLayout();
+    primaryActions->setSpacing(8);
+    auto *manageActions = new QHBoxLayout();
+    manageActions->setSpacing(8);
     auto *addExercise = new StyledButton(QStringLiteral("Agregar ejercicio"),
                                           QStringLiteral("plus"), QStringLiteral("primaryButton"),
                                           rightPanel, 16);
@@ -179,10 +191,21 @@ QWidget *RutinasWidget::buildContent()
                                             rightPanel, 16);
     for (StyledButton *button : {addExercise, removeExercise, duplicateRoutine,
                                  moveUp, moveDown, editRoutine, deleteRoutine}) {
-        button->setMinimumHeight(32);
-        controls->addWidget(button);
+        button->setMinimumHeight(34);
     }
-    rightLayout->addLayout(controls);
+    primaryActions->addWidget(addExercise);
+    primaryActions->addWidget(removeExercise);
+    primaryActions->addStretch(1);
+
+    manageActions->addWidget(moveUp);
+    manageActions->addWidget(moveDown);
+    manageActions->addWidget(duplicateRoutine);
+    manageActions->addWidget(editRoutine);
+    manageActions->addWidget(deleteRoutine);
+    manageActions->addStretch(1);
+
+    rightLayout->addLayout(primaryActions);
+    rightLayout->addLayout(manageActions);
 
     m_autoSaveIndicator = new QLabel(QStringLiteral("Guardado automático activado"), rightPanel);
     m_autoSaveIndicator->setObjectName(QStringLiteral("autoSaveIndicator"));
@@ -196,12 +219,31 @@ QWidget *RutinasWidget::buildContent()
     connect(editRoutine, &QPushButton::clicked, this, &RutinasWidget::openEditRoutineDialog);
     connect(deleteRoutine, &QPushButton::clicked, this, &RutinasWidget::deleteCurrentRoutine);
 
+    auto *tableTitleRow = new QHBoxLayout();
+    auto *tableTitle = new QLabel(QStringLiteral("Ejercicios de esta rutina"), rightPanel);
+    tableTitle->setObjectName(QStringLiteral("panelTitle"));
+    m_selectedIndicator = new QLabel(QStringLiteral("Ningún ejercicio seleccionado"), rightPanel);
+    m_selectedIndicator->setObjectName(QStringLiteral("selectedExerciseIndicator"));
+    tableTitleRow->addWidget(tableTitle);
+    tableTitleRow->addStretch(1);
+    tableTitleRow->addWidget(m_selectedIndicator);
+    rightLayout->addLayout(tableTitleRow);
+
     m_detailTable = new QTableWidget(rightPanel);
     theme::configureTable(m_detailTable,
                            {QStringLiteral("Ejercicio"), QStringLiteral("Grupo muscular"),
                             QStringLiteral("Series"), QStringLiteral("Repeticiones"),
                             QStringLiteral("Peso objetivo"), QStringLiteral("Acciones")},
                            44);
+    if (m_detailTable->horizontalHeaderItem(2)) {
+        m_detailTable->horizontalHeaderItem(2)->setToolTip(QStringLiteral("Series planificadas por ejercicio"));
+    }
+    if (m_detailTable->horizontalHeaderItem(3)) {
+        m_detailTable->horizontalHeaderItem(3)->setToolTip(QStringLiteral("Repeticiones objetivo por serie"));
+    }
+    if (m_detailTable->horizontalHeaderItem(4)) {
+        m_detailTable->horizontalHeaderItem(4)->setToolTip(QStringLiteral("Carga objetivo en kilogramos"));
+    }
     rightLayout->addWidget(m_detailTable, 1);
     connect(m_detailTable, &QTableWidget::currentCellChanged, this,
             [this](int row, int, int, int) { rememberSelectedExercise(row); });
@@ -343,6 +385,7 @@ void RutinasWidget::refreshDetail()
         m_detailTitle->setText(QStringLiteral("Sin rutina seleccionada"));
         m_detailDescription->clear();
         m_detailTable->setRowCount(0);
+        updateSelectedIndicator();
         return;
     }
 
@@ -402,6 +445,7 @@ void RutinasWidget::selectExerciseInTable(const QString &exerciseId)
 {
     if (!m_detailTable || exerciseId.isEmpty()) {
         m_selectedExerciseId.clear();
+        updateSelectedIndicator();
         return;
     }
     for (int row = 0; row < m_detailTable->rowCount(); ++row) {
@@ -410,21 +454,39 @@ void RutinasWidget::selectExerciseInTable(const QString &exerciseId)
             m_selectedExerciseId = exerciseId;
             m_detailTable->setCurrentCell(row, 0);
             m_detailTable->scrollToItem(item);
+            updateSelectedIndicator();
             return;
         }
     }
     m_selectedExerciseId.clear();
+    updateSelectedIndicator();
 }
 
 void RutinasWidget::rememberSelectedExercise(int row)
 {
     if (!m_detailTable || row < 0) {
         m_selectedExerciseId.clear();
+    } else if (QTableWidgetItem *item = m_detailTable->item(row, 0)) {
+        m_selectedExerciseId = item->data(Qt::UserRole).toString();
+    } else {
+        m_selectedExerciseId.clear();
+    }
+    updateSelectedIndicator();
+}
+
+void RutinasWidget::updateSelectedIndicator()
+{
+    if (!m_selectedIndicator) {
         return;
     }
-    if (QTableWidgetItem *item = m_detailTable->item(row, 0)) {
-        m_selectedExerciseId = item->data(Qt::UserRole).toString();
+    if (m_selectedExerciseId.isEmpty()) {
+        m_selectedIndicator->setText(QStringLiteral("Ningún ejercicio seleccionado"));
+        return;
     }
+    const core::Exercise *exercise = m_session ? m_session->findExercise(m_selectedExerciseId) : nullptr;
+    m_selectedIndicator->setText(exercise
+        ? QStringLiteral("Seleccionado: %1").arg(exercise->name)
+        : QStringLiteral("Seleccionado: ejercicio del historial"));
 }
 
 void RutinasWidget::addExerciseFromConfig(const core::RoutineExercise &config)

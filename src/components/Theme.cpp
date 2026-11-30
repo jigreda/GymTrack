@@ -119,7 +119,7 @@ void configureTable(QTableWidget *table, const QStringList &headers, int rowHeig
     const int actionsColumn = headers.indexOf(QStringLiteral("Acciones"));
     if (actionsColumn >= 0) {
         header->setSectionResizeMode(actionsColumn, QHeaderView::Fixed);
-        table->setColumnWidth(actionsColumn, 96);
+        table->setColumnWidth(actionsColumn, 112);
     }
 
     table->verticalHeader()->setVisible(false);
@@ -131,11 +131,11 @@ QPushButton *actionButton(const QString &iconKey, const QString &tooltip, QWidge
 {
     auto *button = new QPushButton(parent);
     button->setObjectName(QStringLiteral("tableActionButton"));
-    button->setIcon(icon(iconKey, QColor(QStringLiteral("#FF6B7D")), 14));
-    button->setIconSize(QSize(14, 14));
+    button->setIcon(icon(iconKey, QColor(QStringLiteral("#FF6B7D")), 16));
+    button->setIconSize(QSize(16, 16));
     button->setToolTip(tooltip);
     button->setCursor(Qt::PointingHandCursor);
-    button->setFixedSize(QSize(28, 28));
+    button->setFixedSize(QSize(32, 32));
     return button;
 }
 
@@ -144,8 +144,8 @@ TableActions makeTableActions(QWidget *parent)
     auto *container = new QWidget(parent);
     container->setAttribute(Qt::WA_TransparentForMouseEvents, false);
     auto *layout = new QHBoxLayout(container);
-    layout->setContentsMargins(2, 2, 2, 2);
-    layout->setSpacing(2);
+    layout->setContentsMargins(3, 3, 3, 3);
+    layout->setSpacing(4);
     layout->setAlignment(Qt::AlignCenter);
 
     auto *edit = actionButton(QStringLiteral("edit"), QStringLiteral("Editar"), container);
@@ -160,8 +160,8 @@ WorkoutTableActions makeWorkoutActions(QWidget *parent)
 {
     auto *container = new QWidget(parent);
     auto *layout = new QHBoxLayout(container);
-    layout->setContentsMargins(2, 2, 2, 2);
-    layout->setSpacing(2);
+    layout->setContentsMargins(3, 3, 3, 3);
+    layout->setSpacing(4);
     layout->setAlignment(Qt::AlignCenter);
 
     auto *detail = actionButton(QStringLiteral("chart"), QStringLiteral("Ver detalle"), container);

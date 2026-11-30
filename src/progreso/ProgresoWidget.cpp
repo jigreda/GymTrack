@@ -165,13 +165,13 @@ QWidget *ProgresoWidget::buildContent()
     layout->addWidget(m_hint);
 
     auto *stats = new QHBoxLayout;
-    m_count = new StatCard(QStringLiteral("Entrenamientos"), QStringLiteral("0"), QStringLiteral("activity"), content);
+    m_count = new StatCard(QStringLiteral("Entrenamientos registrados"), QStringLiteral("0"), QStringLiteral("activity"), content);
     m_count->setObjectName(QStringLiteral("progressCount"));
-    m_max = new StatCard(QStringLiteral("Peso máximo (kg)"), QStringLiteral("—"), QStringLiteral("target"), content);
+    m_max = new StatCard(QStringLiteral("Peso máximo real"), QStringLiteral("—"), QStringLiteral("target"), content);
     m_max->setObjectName(QStringLiteral("progressMax"));
-    m_volume = new StatCard(QStringLiteral("Volumen (kg × reps)"), QStringLiteral("0"), QStringLiteral("dumbbell"), content);
+    m_volume = new StatCard(QStringLiteral("Volumen total (kg × reps)"), QStringLiteral("0"), QStringLiteral("dumbbell"), content);
     m_volume->setObjectName(QStringLiteral("progressVolume"));
-    m_days = new StatCard(QStringLiteral("Días entrenados"), QStringLiteral("0"), QStringLiteral("calendar"), content);
+    m_days = new StatCard(QStringLiteral("Días con sesiones"), QStringLiteral("0"), QStringLiteral("calendar"), content);
     m_days->setObjectName(QStringLiteral("progressDays"));
     for (auto *card : {m_count, m_max, m_volume, m_days}) stats->addWidget(card, 1);
     layout->addLayout(stats);
@@ -196,9 +196,10 @@ QWidget *ProgresoWidget::buildContent()
         return table;
     };
 
-    m_historyEmpty = addEmptyState(QStringLiteral("Sin entrenamientos en el período seleccionado."));
+    m_historyEmpty = addEmptyState(QStringLiteral(
+        "No hay entrenamientos en este período. Ajusta los filtros o registra una sesión."));
     m_history = addTable(QStringLiteral("Historial · una fila por entrenamiento"),
-        {QStringLiteral("Fecha"), QStringLiteral("Rutina / Ejercicio"), QStringLiteral("Ejercicios"),
+        {QStringLiteral("Fecha"), QStringLiteral("Rutina"), QStringLiteral("Ejercicios"),
          QStringLiteral("Series"), QStringLiteral("Repeticiones"), QStringLiteral("Peso (kg)"),
          QStringLiteral("Volumen"), QStringLiteral("Acciones")},
         QStringLiteral("progressHistory"));
@@ -321,6 +322,8 @@ void ProgresoWidget::refresh()
 
     const QString clarity = QStringLiteral(
         "Carga externa real (kg), sin estimaciones de 1RM. Editar/eliminar afecta al entrenamiento completo.");
+    const QString exerciseScope = selectedExercise.isEmpty()
+        ? QStringLiteral("Todos los ejercicios") : m_exerciseCombo->currentText();
     if (m_from->date() > m_to->date()) {
         m_hint->setText(QStringLiteral("La fecha inicial debe ser anterior o igual a la final. ") + clarity);
     } else if (m_visibleWorkouts.isEmpty()) {
@@ -328,7 +331,8 @@ void ProgresoWidget::refresh()
     } else {
         const QString routine = summary.mostUsedRoutine.isEmpty()
             ? QStringLiteral("Entrenamiento libre") : summary.mostUsedRoutine;
-        m_hint->setText(QStringLiteral("Rutina más utilizada: %1. ").arg(routine) + clarity);
+        m_hint->setText(QStringLiteral("Ejercicio: %1 · rutina más utilizada: %2. ")
+                            .arg(exerciseScope, routine) + clarity);
     }
 
     m_history->setRowCount(0);
@@ -359,6 +363,9 @@ void ProgresoWidget::refresh()
         m_history->item(row, 0)->setData(Qt::UserRole, workout.id);
         const auto actions = theme::makeWorkoutActions(m_history);
         auto *detail = actions.detail;
+        detail->setAccessibleName(QStringLiteral("Ver detalle"));
+        actions.edit->setAccessibleName(QStringLiteral("Editar entrenamiento"));
+        actions.remove->setAccessibleName(QStringLiteral("Eliminar entrenamiento"));
         detail->setToolTip(m_expandedWorkouts.contains(workout.id)
             ? QStringLiteral("Ocultar detalle") : QStringLiteral("Ver detalle"));
         connect(detail, &QPushButton::clicked, this, [this, id = workout.id, button = detail]() {
@@ -428,7 +435,7 @@ void ProgresoWidget::insertWorkoutDetails(int row, const core::Workout &workout)
             m_history->insertRow(row);
             const QStringList values{
                 QString(),
-                QStringLiteral("↳ ") + exercise.exerciseName,
+                QStringLiteral("↳ Ejercicio: ") + exercise.exerciseName,
                 QStringLiteral("Serie %1").arg(set.number),
                 QString(),
                 QString::number(set.reps),

@@ -11,7 +11,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QStyle>
 #include <QVBoxLayout>
+#include <QWidget>
 #include <QMessageBox>
 #include <QUuid>
 
@@ -59,8 +61,12 @@ void ExerciseDialog::buildUi()
     headerLayout->addWidget(subtitle);
     root->addWidget(header);
 
+    auto *requiredNote = new QLabel(QStringLiteral("* Campos obligatorios"), this);
+    requiredNote->setObjectName(QStringLiteral("fieldHint"));
+    root->addWidget(requiredNote);
+
     auto *form = new QFormLayout();
-    form->setLabelAlignment(Qt::AlignLeft);
+    form->setLabelAlignment(Qt::AlignRight);
     form->setHorizontalSpacing(14);
     form->setVerticalSpacing(12);
 
@@ -90,23 +96,36 @@ void ExerciseDialog::buildUi()
     m_descriptionEdit->setPlaceholderText(QStringLiteral("Descripción breve del ejercicio"));
     m_descriptionEdit->setPlainText(m_exercise.description);
 
-    auto *nameLabel = new QLabel(QStringLiteral("Nombre del ejercicio"), this);
+    auto *nameField = new QWidget(this);
+    auto *nameFieldLayout = new QVBoxLayout(nameField);
+    nameFieldLayout->setContentsMargins(0, 0, 0, 0);
+    nameFieldLayout->setSpacing(3);
+    m_nameHint = new QLabel(QStringLiteral("Nombre visible en el catálogo y las rutinas."), nameField);
+    m_nameHint->setObjectName(QStringLiteral("fieldHint"));
+    m_nameHint->setWordWrap(true);
+    nameFieldLayout->addWidget(m_nameEdit);
+    nameFieldLayout->addWidget(m_nameHint);
+
+    auto *nameLabel = new QLabel(QStringLiteral("Nombre del ejercicio *"), this);
     nameLabel->setObjectName(QStringLiteral("formLabel"));
-    auto *groupLabel = new QLabel(QStringLiteral("Grupo muscular"), this);
+    nameLabel->setToolTip(QStringLiteral("Campo obligatorio"));
+    auto *groupLabel = new QLabel(QStringLiteral("Grupo muscular *"), this);
     groupLabel->setObjectName(QStringLiteral("formLabel"));
-    auto *categoryLabel = new QLabel(QStringLiteral("Categoría PPL"), this);
+    groupLabel->setToolTip(QStringLiteral("Campo obligatorio"));
+    auto *categoryLabel = new QLabel(QStringLiteral("Categoría PPL *"), this);
     categoryLabel->setObjectName(QStringLiteral("formLabel"));
+    categoryLabel->setToolTip(QStringLiteral("Campo obligatorio"));
     auto *descriptionLabel = new QLabel(QStringLiteral("Descripción"), this);
     descriptionLabel->setObjectName(QStringLiteral("formLabel"));
 
-    form->addRow(nameLabel, m_nameEdit);
+    form->addRow(nameLabel, nameField);
     form->addRow(groupLabel, m_groupCombo);
     form->addRow(categoryLabel, m_categoryCombo);
     form->addRow(descriptionLabel, m_descriptionEdit);
     root->addLayout(form);
 
     m_validationLabel = new QLabel(this);
-    m_validationLabel->setObjectName(QStringLiteral("mutedLabel"));
+    m_validationLabel->setObjectName(QStringLiteral("formValidation"));
     m_validationLabel->setWordWrap(true);
     root->addWidget(m_validationLabel);
 
@@ -182,14 +201,33 @@ void ExerciseDialog::updateValidationState()
     if (m_saveButton) {
         m_saveButton->setEnabled(error.isEmpty() && !duplicate);
     }
+
+    const bool nameMissing = candidate.name.trimmed().isEmpty();
+    if (m_nameHint) {
+        if (nameMissing) {
+            m_nameHint->setObjectName(QStringLiteral("fieldError"));
+            m_nameHint->setText(QStringLiteral("Escribe un nombre para el ejercicio."));
+        } else if (duplicate) {
+            m_nameHint->setObjectName(QStringLiteral("fieldError"));
+            m_nameHint->setText(QStringLiteral("Ya existe un ejercicio activo con este nombre."));
+        } else {
+            m_nameHint->setObjectName(QStringLiteral("fieldHint"));
+            m_nameHint->setText(QStringLiteral("Nombre visible en el catálogo y las rutinas."));
+        }
+        m_nameHint->style()->unpolish(m_nameHint);
+        m_nameHint->style()->polish(m_nameHint);
+    }
+
     if (!m_validationLabel) {
         return;
     }
 
-    if (!error.isEmpty()) {
+    if (nameMissing) {
+        m_validationLabel->setText(QStringLiteral("Completa los campos obligatorios para guardar."));
+    } else if (!error.isEmpty()) {
         m_validationLabel->setText(error);
     } else if (duplicate) {
-        m_validationLabel->setText(QStringLiteral("Ya existe un ejercicio activo con este nombre."));
+        m_validationLabel->setText(QStringLiteral("Revisa el nombre resaltado para continuar."));
     } else if (m_editing && m_session) {
         const core::ExerciseUsage usage = m_session->exerciseUsage(m_exercise.id);
         m_validationLabel->setText(

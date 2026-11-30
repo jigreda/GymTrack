@@ -57,6 +57,7 @@ private:
     void removeExerciseFromRoutine(const QString &exerciseId);
     void selectExerciseInTable(const QString &exerciseId);
     void rememberSelectedExercise(int row);
+    void updateSelectedIndicator();
 
     core::GymSession *m_session = nullptr;
     QList<RoutineCard *> m_routineCards;
@@ -65,6 +66,7 @@ private:
     QBoxLayout *m_cardsLayout = nullptr;
     QLabel *m_detailTitle = nullptr;
     QLabel *m_detailDescription = nullptr;
+    QLabel *m_selectedIndicator = nullptr;
     QLabel *m_autoSaveIndicator = nullptr;
     QTableWidget *m_detailTable = nullptr;
     QLineEdit *m_searchEdit = nullptr;
