@@ -50,6 +50,7 @@ RoutineDialog::RoutineDialog(bool editing, QWidget *parent, const QVector<core::
                                                   core::TrainingCategory::Push))
     , m_catalog(catalog)
 {
+    m_original = m_working;
     setObjectName(QStringLiteral("appDialog"));
     setWindowTitle(editing ? QStringLiteral("Editar rutina") : QStringLiteral("Nueva rutina"));
     setModal(true);
@@ -63,6 +64,7 @@ RoutineDialog::RoutineDialog(const core::Routine &routine, QWidget *parent,
     , m_working(routine)
     , m_catalog(catalog)
 {
+    m_original = routine;
     setObjectName(QStringLiteral("appDialog"));
     setWindowTitle(QStringLiteral("Editar rutina"));
     setModal(true);
@@ -280,7 +282,7 @@ void RoutineDialog::buildUi(bool editing)
     buttons->addWidget(save);
     root->addLayout(buttons);
 
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+    connect(cancel, &QPushButton::clicked, this, &RoutineDialog::confirmCancel);
     connect(save, &QPushButton::clicked, this, &RoutineDialog::saveRoutine);
 
     rebuildAvailableList();
@@ -492,6 +494,41 @@ QString RoutineDialog::parameterValidationError() const
         return QStringLiteral("Revisa los parámetros: series 1-10, repeticiones 1-50 y peso 0-500 kg.");
     }
     return {};
+}
+
+bool RoutineDialog::hasUnsavedChanges() const
+{
+    const QString currentName = m_nameEdit ? m_nameEdit->text().trimmed() : m_working.name;
+    const QString currentDescription = m_descriptionEdit
+        ? m_descriptionEdit->toPlainText().trimmed() : m_working.description;
+    if (currentName != m_original.name
+        || currentDescription != m_original.description
+        || m_working.category != m_original.category
+        || m_working.exercises.size() != m_original.exercises.size()) {
+        return true;
+    }
+    for (int i = 0; i < m_working.exercises.size(); ++i) {
+        if (!(m_working.exercises.at(i) == m_original.exercises.at(i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void RoutineDialog::confirmCancel()
+{
+    if (hasUnsavedChanges()) {
+        const auto answer = QMessageBox::question(
+            this,
+            QStringLiteral("Descartar cambios"),
+            QStringLiteral("Hay cambios sin guardar en esta rutina. ¿Descartarlos y cerrar?"),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No);
+        if (answer != QMessageBox::Yes) {
+            return;
+        }
+    }
+    reject();
 }
 
 void RoutineDialog::saveRoutine()
