@@ -8,6 +8,7 @@
 #include <QComboBox>
 #include <QDateEdit>
 #include <QDoubleSpinBox>
+#include <QFont>
 #include <QFrame>
 #include <QGridLayout>
 #include <QGuiApplication>
@@ -28,6 +29,7 @@
 #include <QTableWidget>
 #include <QUuid>
 #include <QVBoxLayout>
+#include <QWidget>
 
 namespace gymtrack {
 
@@ -211,6 +213,15 @@ void WorkoutDialog::buildUi()
     m_weightSpin->setSingleStep(2.5);
     m_weightSpin->setSuffix(QStringLiteral(" kg"));
 
+    m_setSpin->setToolTip(QStringLiteral("Número de serie para el ejercicio seleccionado"));
+    m_repsSpin->setToolTip(QStringLiteral("Repeticiones realizadas en la serie"));
+    m_weightSpin->setToolTip(QStringLiteral("Peso externo realizado en kilogramos"));
+    for (QWidget *field : {static_cast<QWidget *>(m_setSpin),
+                           static_cast<QWidget *>(m_repsSpin),
+                           static_cast<QWidget *>(m_weightSpin)}) {
+        field->setMinimumHeight(34);
+    }
+
     auto addField = [content, inputsRow](const QString &labelText, QWidget *field) {
         auto *box = new QVBoxLayout();
         box->setSpacing(4);
@@ -242,25 +253,43 @@ void WorkoutDialog::buildUi()
     setActionsRow->addStretch(1);
     contentLayout->addLayout(setActionsRow);
 
+    auto *setsTitle = new QLabel(QStringLiteral("Series del entrenamiento"), content);
+    setsTitle->setObjectName(QStringLiteral("panelTitle"));
+    contentLayout->addWidget(setsTitle);
+
     m_setsTable = new QTableWidget(content);
     m_setsTable->setObjectName(QStringLiteral("workoutSets"));
     theme::configureTable(m_setsTable, {QStringLiteral("Ejercicio"), QStringLiteral("Serie"),
                                         QStringLiteral("Repeticiones"), QStringLiteral("Peso (kg)"),
                                         QStringLiteral("Acciones")},
-                          38);
-    m_setsTable->setMinimumHeight(130);
+                          44);
+    auto *setsHeader = m_setsTable->horizontalHeader();
+    setsHeader->setSectionResizeMode(0, QHeaderView::Stretch);
+    setsHeader->setSectionResizeMode(1, QHeaderView::Fixed);
+    m_setsTable->setColumnWidth(1, 88);
+    setsHeader->setSectionResizeMode(2, QHeaderView::Fixed);
+    m_setsTable->setColumnWidth(2, 116);
+    setsHeader->setSectionResizeMode(3, QHeaderView::Fixed);
+    m_setsTable->setColumnWidth(3, 130);
+    setsHeader->setSectionResizeMode(4, QHeaderView::Fixed);
+    m_setsTable->setColumnWidth(4, 112);
+    m_setsTable->setMinimumHeight(180);
     m_setsTable->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     contentLayout->addWidget(m_setsTable);
 
-    m_emptyStateLabel = new QLabel(QStringLiteral("Aún no has registrado series"), content);
+    m_emptyStateLabel = new QLabel(
+        QStringLiteral("Aún no hay series. Elige un ejercicio y pulsa «Agregar serie»."), content);
     m_emptyStateLabel->setObjectName(QStringLiteral("emptyStateLabel"));
     m_emptyStateLabel->setAlignment(Qt::AlignCenter);
+    m_emptyStateLabel->setWordWrap(true);
     contentLayout->addWidget(m_emptyStateLabel);
 
     m_summaryLabel = new QLabel(content);
     m_summaryLabel->setObjectName(QStringLiteral("workoutSummary"));
     m_summaryLabel->setWordWrap(true);
-    contentLayout->addWidget(m_summaryLabel);
+    auto *summaryCard = makeInfoCard(QStringLiteral("Resumen antes de guardar"), m_summaryLabel, content);
+    summaryCard->setObjectName(QStringLiteral("workoutSummaryCard"));
+    contentLayout->addWidget(summaryCard);
 
     auto *notesLabel = new QLabel(QStringLiteral("Notas"), content);
     notesLabel->setObjectName(QStringLiteral("formLabel"));
@@ -378,12 +407,28 @@ void WorkoutDialog::updateExerciseCombo()
 
 void WorkoutDialog::appendRow(const QString &id, const QString &name, const core::WorkoutSet &set)
 {
+    bool firstForExercise = true;
+    for (int existing = 0; existing < m_setsTable->rowCount(); ++existing) {
+        const auto *existingItem = m_setsTable->item(existing, 0);
+        if (existingItem && existingItem->data(Qt::UserRole).toString() == id) {
+            firstForExercise = false;
+            break;
+        }
+    }
+
     const int row = m_setsTable->rowCount();
     m_setsTable->insertRow(row);
 
     auto *item = new QTableWidgetItem(name);
     item->setData(Qt::UserRole, id);
     item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+    if (firstForExercise) {
+        QFont font = item->font();
+        font.setBold(true);
+        item->setFont(font);
+        item->setBackground(theme::color::panel());
+        item->setToolTip(QStringLiteral("Serie 1 de %1").arg(name));
+    }
     m_setsTable->setItem(row, 0, item);
 
     auto *number = new QSpinBox(m_setsTable);

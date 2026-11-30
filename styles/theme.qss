@@ -353,6 +353,13 @@ QFrame#workoutInfoCard {
     border-radius: 10px;
 }
 
+QFrame#workoutSummaryCard {
+    background-color: #141414;
+    border: 1px solid #303030;
+    border-left: 3px solid #E71932;
+    border-radius: 10px;
+}
+
 QLabel#demoBadge {
     background-color: #1A1A1A;
     color: #FF7518;
