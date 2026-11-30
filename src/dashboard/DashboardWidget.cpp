@@ -85,7 +85,10 @@ QWidget *DashboardWidget::buildContent()
     progress->setToolTip(QStringLiteral("Registrar entrenamientos y consultar el historial"));
     connect(progress, &QPushButton::clicked, this, [this]() { emit screenRequested(3); });
 
-    for (StyledButton *button : {explore, createRoutine, progress}) quickLayout->addWidget(button, 1);
+    for (StyledButton *button : {explore, createRoutine, progress}) {
+        button->setMinimumHeight(40);
+        quickLayout->addWidget(button, 1);
+    }
     layout->addWidget(quickPanel);
 
     auto *routinesHeader = new QHBoxLayout;
