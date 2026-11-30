@@ -95,7 +95,12 @@ void RoutineDialog::buildUi(bool editing)
     headerLayout->addWidget(subtitle);
     root->addWidget(header);
 
+    auto *requiredNote = new QLabel(QStringLiteral("* Campo obligatorio"), this);
+    requiredNote->setObjectName(QStringLiteral("fieldHint"));
+    root->addWidget(requiredNote);
+
     auto *form = new QFormLayout();
+    form->setLabelAlignment(Qt::AlignRight);
     form->setHorizontalSpacing(14);
     form->setVerticalSpacing(10);
     m_nameEdit = new QLineEdit(this);
@@ -109,8 +114,9 @@ void RoutineDialog::buildUi(bool editing)
     m_descriptionEdit->setPlaceholderText(QStringLiteral("Descripción breve de la rutina"));
     m_descriptionEdit->setPlainText(m_working.description);
 
-    auto *nameLabel = new QLabel(QStringLiteral("Nombre de la rutina"), this);
+    auto *nameLabel = new QLabel(QStringLiteral("Nombre de la rutina *"), this);
     nameLabel->setObjectName(QStringLiteral("formLabel"));
+    nameLabel->setToolTip(QStringLiteral("Campo obligatorio"));
     auto *descriptionLabel = new QLabel(QStringLiteral("Descripción"), this);
     descriptionLabel->setObjectName(QStringLiteral("formLabel"));
     form->addRow(nameLabel, m_nameEdit);

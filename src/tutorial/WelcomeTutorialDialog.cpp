@@ -36,6 +36,14 @@ QLabel *sectionLabel(const QString &text, QWidget *parent)
     return label;
 }
 
+QLabel *leadLabel(const QString &text, QWidget *parent)
+{
+    auto *label = new QLabel(text, parent);
+    label->setObjectName(QStringLiteral("tutorialLead"));
+    label->setWordWrap(true);
+    return label;
+}
+
 QVBoxLayout *startPage(QWidget *page, int step, const QString &title)
 {
     page->setObjectName(QStringLiteral("tutorialPage"));
@@ -122,9 +130,11 @@ QWidget *WelcomeTutorialDialog::buildContent()
 
     m_progress = new QProgressBar(container);
     m_progress->setObjectName(QStringLiteral("tutorialProgress"));
-    m_progress->setRange(0, 4);
-    m_progress->setTextVisible(false);
-    m_progress->setFixedHeight(6);
+    m_progress->setRange(1, 5);
+    m_progress->setValue(1);
+    m_progress->setFormat(QStringLiteral("%v / %m"));
+    m_progress->setTextVisible(true);
+    m_progress->setFixedHeight(18);
     layout->addWidget(m_progress);
 
     m_pages = new QStackedWidget(container);
@@ -158,6 +168,10 @@ QWidget *WelcomeTutorialDialog::buildContent()
     for (QPushButton *button : {m_previousButton, m_nextButton, m_skipButton, m_finishButton}) {
         button->setMinimumHeight(38);
     }
+    m_previousButton->setToolTip(QStringLiteral("Volver al paso anterior"));
+    m_nextButton->setToolTip(QStringLiteral("Continuar al siguiente paso"));
+    m_skipButton->setToolTip(QStringLiteral("Cerrar la guía y usar la aplicación"));
+    m_finishButton->setToolTip(QStringLiteral("Cerrar la guía y comenzar"));
     m_previousButton->setIcon(theme::icon(QStringLiteral("chevron-right"),
                                           theme::color::text(), 16));
     // Flecha invertida para el botón Anterior.
@@ -186,6 +200,8 @@ QWidget *WelcomeTutorialDialog::buildPage1()
 {
     auto *page = new QWidget();
     auto *layout = startPage(page, 1, QStringLiteral("Bienvenido a GymTrack"));
+    layout->addWidget(leadLabel(
+        QStringLiteral("En cinco pasos conocerás las acciones principales."), page));
 
     auto *photo = new QLabel(page);
     photo->setObjectName(QStringLiteral("tutorialPhoto"));
@@ -202,8 +218,7 @@ QWidget *WelcomeTutorialDialog::buildPage1()
         QStringLiteral("GymTrack te ayuda a organizar tus rutinas, seleccionar ejercicios "
                        "y registrar tus entrenamientos."), page));
     layout->addWidget(bodyLabel(
-        QStringLiteral("No importa si estás comenzando o si ya tienes experiencia: puedes "
-                       "adaptar tus rutinas a tus objetivos."), page));
+        QStringLiteral("Puedes adaptar tus rutinas a tu nivel y tus objetivos."), page));
     layout->addStretch(1);
     return page;
 }
@@ -212,6 +227,8 @@ QWidget *WelcomeTutorialDialog::buildPage2()
 {
     auto *page = new QWidget();
     auto *layout = startPage(page, 2, QStringLiteral("Organiza tus entrenamientos"));
+    layout->addWidget(leadLabel(
+        QStringLiteral("Elige la distribución que mejor se adapte a tus objetivos."), page));
 
     layout->addWidget(bodyLabel(
         QStringLiteral("Push, Pull y Legs es una forma de distribuir los ejercicios según "
@@ -224,8 +241,7 @@ QWidget *WelcomeTutorialDialog::buildPage2()
         QStringLiteral("Entrenamiento de piernas: cuádriceps, femorales, glúteos, "
                        "aductores y pantorrillas."), page));
     layout->addWidget(bodyLabel(
-        QStringLiteral("Esta distribución es opcional. También existen otras formas "
-                       "efectivas de organizar tus entrenamientos."), page));
+        QStringLiteral("Esta distribución es opcional; puedes usar otras formas válidas."), page));
     layout->addStretch(1);
     return page;
 }
@@ -234,21 +250,19 @@ QWidget *WelcomeTutorialDialog::buildPage3()
 {
     auto *page = new QWidget();
     auto *layout = startPage(page, 3, QStringLiteral("Comienza con buenos hábitos"));
+    layout->addWidget(leadLabel(
+        QStringLiteral("Estas ideas ayudan a entrenar con constancia y seguridad."), page));
 
     layout->addWidget(tipCard(QStringLiteral("check"), QStringLiteral("Aprende la técnica"),
-        QStringLiteral("Prioriza movimientos controlados y una ejecución correcta antes "
-                       "de aumentar el peso."), page));
+        QStringLiteral("Prioriza movimientos controlados antes de aumentar el peso."), page));
     layout->addWidget(tipCard(QStringLiteral("chart"), QStringLiteral("Progresa gradualmente"),
-        QStringLiteral("Aumenta las repeticiones o las cargas cuando puedas realizar tus "
-                       "series con buena técnica."), page));
+        QStringLiteral("Aumenta repeticiones o cargas cuando mantengas buena técnica."), page));
     layout->addWidget(tipCard(QStringLiteral("layers"), QStringLiteral("Entrena de forma equilibrada"),
-        QStringLiteral("No descuides grupos musculares importantes ni repitas siempre "
-                       "los mismos ejercicios."), page));
+        QStringLiteral("Incluye distintos grupos musculares y varía los ejercicios."), page));
     layout->addWidget(tipCard(QStringLiteral("clock"), QStringLiteral("Respeta la recuperación"),
-        QStringLiteral("Deja suficiente tiempo de recuperación entre sesiones exigentes "
-                       "para los mismos músculos."), page));
+        QStringLiteral("Deja tiempo suficiente entre sesiones exigentes."), page));
     layout->addWidget(tipCard(QStringLiteral("target"), QStringLiteral("No necesitas llegar siempre al fallo"),
-        QStringLiteral("Puedes progresar dejando algunas repeticiones en reserva."), page));
+        QStringLiteral("Puedes progresar dejando repeticiones en reserva."), page));
     layout->addStretch(1);
     return page;
 }
@@ -257,22 +271,20 @@ QWidget *WelcomeTutorialDialog::buildPage4()
 {
     auto *page = new QWidget();
     auto *layout = startPage(page, 4, QStringLiteral("Consejos para organizar tu rutina"));
+    layout->addWidget(leadLabel(
+        QStringLiteral("Agrupa ejercicios de forma sencilla, sin reglas rígidas."), page));
 
     layout->addWidget(tipCard(QStringLiteral("dumbbell"), QStringLiteral("Push"),
-        QStringLiteral("Puedes combinar un ejercicio principal de pecho con ejercicios "
-                       "de hombro y tríceps."), page));
+        QStringLiteral("Combina un ejercicio principal de pecho con hombro y tríceps."), page));
     layout->addWidget(tipCard(QStringLiteral("activity"), QStringLiteral("Pull"),
-        QStringLiteral("Incluye movimientos de tirón vertical y horizontal cuando sea "
-                       "apropiado, además de trabajo para bíceps y deltoides posterior."), page));
+        QStringLiteral("Incluye tirón vertical y horizontal, bíceps y deltoides posterior."), page));
     layout->addWidget(tipCard(QStringLiteral("bolt"), QStringLiteral("Legs"),
-        QStringLiteral("Busca un trabajo equilibrado de cuádriceps, femorales, glúteos, "
-                       "aductores y pantorrillas."), page));
+        QStringLiteral("Trabaja cuádriceps, femorales, glúteos, aductores y pantorrillas."), page));
     layout->addWidget(bodyLabel(
-        QStringLiteral("Una variante de sentadilla o prensa puede ser un buen ejercicio "
-                       "principal, siempre que se adapte a tu nivel y técnica."), page));
+        QStringLiteral("Una variante de sentadilla o prensa puede ser tu ejercicio principal."), page));
     layout->addWidget(bodyLabel(
-        QStringLiteral("Si recién comienzas y entrenas dos o tres días por semana, una "
-                       "rutina de cuerpo completo también puede ser una excelente alternativa."), page));
+        QStringLiteral("Si entrenas dos o tres días por semana, una rutina de cuerpo completo "
+                       "también es una buena opción."), page));
     layout->addStretch(1);
     return page;
 }
@@ -281,12 +293,14 @@ QWidget *WelcomeTutorialDialog::buildPage5()
 {
     auto *page = new QWidget();
     auto *layout = startPage(page, 5, QStringLiteral("Tu entrenamiento, a tu manera"));
+    layout->addWidget(leadLabel(
+        QStringLiteral("Cuando termines, tu catálogo y tus rutinas estarán listos."), page));
 
     const QStringList steps = {
         QStringLiteral("Explora el catálogo de ejercicios."),
         QStringLiteral("Elige Push, Pull o Legs."),
         QStringLiteral("Selecciona los ejercicios que prefieras."),
-        QStringLiteral("Configura tus series, repeticiones y pesos."),
+        QStringLiteral("Configura series, repeticiones y pesos."),
         QStringLiteral("Registra tus entrenamientos."),
         QStringLiteral("Revisa tu progreso."),
     };
@@ -345,7 +359,7 @@ void WelcomeTutorialDialog::updateControls()
         m_finishButton->setVisible(index == last);
     }
     if (m_progress) {
-        m_progress->setValue(index);
+        m_progress->setValue(index + 1);
     }
     if (m_stepLabel) {
         m_stepLabel->setText(QStringLiteral("Paso %1 de %2").arg(index + 1).arg(m_pages->count()));
